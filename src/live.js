@@ -6,13 +6,13 @@ const NexusLive = (() => {
   const dimModes = [...colorModes,'brightness','color_temp','white'];
   const presets=[['Candlelight',2200],['Warm white',2700],['Soft white',3000],['Neutral white',4000],['Daylight',5000],['Cool daylight',6500]];
   function ids(config,zone){
-    if(!zones.includes(zone))return [];
+    if(!NexusCore.zones(config).includes(zone))return [];
     const value=config?.lights?.[zone];
     return [...new Set((Array.isArray(value)?value:[value]).filter(lightId))];
   }
   function mappings(config) {
     const result = {};
-    for (const zone of zones) {
+    for (const zone of NexusCore.zones(config)) {
       const list=ids(config,zone);
       if(list.length)result[zone]=list.length===1?list[0]:list;
     }
@@ -40,7 +40,7 @@ const NexusLive = (() => {
       effect:typeof a.effect==='string'?a.effect:null};
   }
   function request(hass, config, zone, action, value, armed,selectedId) {
-    if (!armed || !zones.includes(zone) || hass?.connected===false || typeof hass?.callService!=='function') return null;
+    if (!armed || !NexusCore.zones(config).includes(zone) || hass?.connected===false || typeof hass?.callService!=='function') return null;
     const list=ids(config,zone),id=selectedId??list[0],e=list.includes(id)?info(hass,id):null;
     if (!e?.available) return null;
     let service='turn_on', data={};

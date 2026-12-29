@@ -36,6 +36,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await dg.locator('select[data-config-zone="Living room"]').selectOption('light.desk');
   await dg.locator('select[data-config-zone="Living room"]').selectOption('light.bedside');
   await dg.getByRole('button',{name:'Save configuration'}).click();
+  await dg.waitFor({state:'hidden'});
   await c.getByText('Configuration saved to Home Assistant.').waitFor();
   assert.deepEqual(await page.evaluate(()=>window.raw.views[0].cards[0].lights),{'Living room':['light.desk','light.bedside'],Kitchen:'light.kitchen'});
   assert.equal(await page.evaluate(()=>window.raw.views[0].cards[0].other),'preserve');
@@ -44,6 +45,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await dg.locator('#config-monitor-picker').selectOption('sensor.temp');
   await dg.getByRole('button',{name:'Add entity'}).click();
   await dg.getByRole('button',{name:'Save configuration'}).click();
+  await dg.waitFor({state:'hidden'});
   await c.getByText('Configuration saved to Home Assistant.').waitFor();
   assert.deepEqual(await page.evaluate(()=>window.raw.views[0].cards[0].read_only_entities),['sensor.temp']);
   // Stale config is refused rather than overwritten.
@@ -54,6 +56,42 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await dg.getByText(/Dashboard changed elsewhere/).waitFor();
   assert.equal(await page.evaluate(()=>window.writes.length),2);
   await dg.getByRole('button',{name:'Cancel',exact:true}).click();
+  // Layout editing uses stable IDs and the same guarded storage transaction.
+  await c.getByRole('button',{name:'Edit layout',exact:true}).click();
+  await dg.locator('[data-layout-id="Kitchen"][data-layout-key="name"]').fill('Renamed kitchen');
+  assert.equal(await dg.locator('[data-act=layout-remove-room][data-value=Kitchen]').isDisabled(),true);
+  await dg.getByRole('button',{name:'Add floor / building'}).click();
+  await dg.locator('[data-layout-id="floor-2"][data-layout-key="name"]').fill('Upper floor');
+  await dg.locator('[data-act=layout-add-room][data-value="floor-2"]').click();
+  await dg.locator('[data-layout-id="room-1"][data-layout-key="name"]').fill('Studio');
+  await dg.getByRole('button',{name:'Add floor / building'}).click();
+  await dg.locator('[data-layout-id="floor-3"][data-layout-key="name"]').fill('Detached annex');
+  await dg.locator('[data-layout-id="floor-3"][data-layout-key="kind"]').selectOption('building');
+  await dg.locator('[data-act=layout-add-room][data-value="floor-3"]').click();
+  await dg.locator('[data-layout-id="room-2"][data-layout-key="name"]').fill('Hobby room');
+  await dg.getByRole('button',{name:'Save configuration'}).click();
+  await dg.waitFor({state:'hidden'});
+  await c.getByText('Configuration saved to Home Assistant.').waitFor();
+  assert.equal(await page.evaluate(()=>window.raw.views[0].cards[0].layout.levels.length),3);
+  assert.equal(await page.evaluate(()=>window.raw.views[0].cards[0].lights.Kitchen),'light.kitchen');
+  // Filter the floor plan and toggle the projection on both screen sizes.
+  await c.locator('.nav [data-act=page][data-value=habitat]').click();
+  await c.getByRole('button',{name:'2D',exact:true}).click();
+  assert.equal(await c.locator('[data-map-canvas]').count(),3);
+  await c.locator('[data-map-level]').selectOption('floor-2');
+  assert.equal(await c.locator('[data-map-canvas]').count(),1);
+  assert.equal(await c.locator('[data-map-canvas]').getAttribute('data-map-canvas'),'floor-2');
+  await c.getByRole('button',{name:'3D',exact:true}).click();
+  await c.locator('[data-map-level]').selectOption('all');
+  assert.equal(await c.locator('[data-map-canvas]').count(),3);
+  if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/layout-'+width+'.png',fullPage:true});
+  // A custom room has its own separately configurable light list.
+  await c.locator('.cog[data-value="room-1"]').click();
+  await dg.locator('select[data-config-zone="room-1"]').selectOption('light.bedside');
+  await dg.getByRole('button',{name:'Save configuration'}).click();
+  await dg.waitFor({state:'hidden'});
+  await c.getByText('Configuration saved to Home Assistant.').waitFor();
+  assert.equal(await page.evaluate(()=>window.raw.views[0].cards[0].lights['room-1']),'light.bedside');
   await c.getByRole('button',{name:'Done',exact:true}).click();
   assert.equal(await c.locator('.cog').count(),0);
   assert.equal(await page.evaluate(()=>window.deviceCalls.length),0);

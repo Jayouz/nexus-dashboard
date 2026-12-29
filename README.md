@@ -2,7 +2,9 @@
 
 A sci-fi-inspired, responsive Home Assistant dashboard card with a desktop command bridge and a compact mobile interface.
 
-**Development branch v0.2.0-alpha.4.** Simulation remains the default. A separate live lighting mode uses explicitly selected Home Assistant light entities and the signed-in user's existing connection. Rooms may contain multiple explicitly assigned light entities. Individual light power, supported brightness, RGB colour, native Kelvin presets and advertised device effects can send actions, as can room-wide on/off for available assigned lights. Brightness commits when released, colour on picker confirmation and effects on selection, without Apply buttons; rapid changes are serialized. Other systems remain simulated. Use the in-dashboard **Edit dashboard** button and individual configuration cogs to assign entities; saves are made to the dedicated storage dashboard. The original visual editor remains available. See [live lighting configuration and test instructions](docs/live-lighting.md). The screenshots below show the original simulation baseline.
+**Development branch v0.2.0-alpha.5.** Simulation remains the default. A separate live lighting mode uses explicitly selected Home Assistant light entities and the signed-in user's existing connection. Rooms may contain multiple explicitly assigned light entities. Individual light power, supported brightness, RGB colour, native Kelvin presets and advertised device effects can send actions, as can room-wide on/off for available assigned lights. Brightness commits when released, colour on picker confirmation and effects on selection, without Apply buttons; rapid changes are serialized. Other systems remain simulated. Use the in-dashboard **Edit dashboard** button and individual configuration cogs to assign entities; saves are made to the dedicated storage dashboard. The original visual editor remains available. See [live lighting configuration and test instructions](docs/live-lighting.md). The screenshots below show the original simulation baseline.
+
+The [layout development preview](docs/layout.md) adds configurable rooms, floors and detached buildings, stable room IDs, rectangular grid editing and 2D/3D views. Existing light mappings are preserved. No personal floor plan is stored in this repository.
 
 ## Desktop and mobile previews
 
@@ -19,7 +21,7 @@ Screenshots captured automatically from the standalone development build. All de
 ## Features
 
 - Responsive desktop and phone layouts
-- Rotatable isometric habitat model, room selection and RGBW/WLED effect preview
+- Configurable room and level model with 2D/3D projection, room selection and RGBW/WLED effect preview
 - Simulated climate, scenes, power network, security and system telemetry
 - Local text command simulator
 - Optional read-only entity monitor using the Home Assistant frontend

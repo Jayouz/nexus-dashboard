@@ -66,3 +66,11 @@ test('white temperature requires tunable white and checks actual Kelvin bounds',
  assert.equal(L.request(h,c,'Bedroom','temperature',2200,true,'light.ct'),null);
  assert.equal(L.request(h,c,'Bedroom','temperature',4000,true,'light.desk'),null);
 });
+
+test('new stable room IDs support live actions; renaming does not change targets',()=>{
+ const c={layout:{version:1,levels:[{id:'floor-1',name:'Upper level',kind:'floor'}],rooms:[{id:'room-1',name:'Studio',level:'floor-1',x:0,y:0,w:4,h:4}]},lights:{'room-1':['light.desk','light.simple'],Kitchen:'light.dead'}};
+ assert.deepEqual(json(L.mappings(c)),{'room-1':['light.desk','light.simple']});
+ c.layout.rooms[0].name='Renamed studio';
+ assert.deepEqual(json(L.request(hass,c,'room-1','off',null,true,'light.simple')).target,{entity_id:'light.simple'});
+ assert.equal(L.request(hass,c,'Studio','on',null,true),null);
+});

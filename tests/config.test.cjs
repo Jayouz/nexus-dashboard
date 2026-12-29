@@ -54,3 +54,27 @@ test('room mapping can save several lights without changing other rooms',async()
  const result=await C.save(f.h,path,snap,{lights:{'Living room':['light.desk','light.lamp','light.desk']}},'room','Living room');
  assert.deepEqual(clone(result.lights),{'Living room':['light.desk','light.lamp'],Kitchen:'light.kitchen'});
 });
+
+test('layout rename preserves legacy mapping and metadata; new rooms accept mapped lights',async()=>{
+ const f=fixture(),snap=await C.load(f.h,path),draft=clone(snap.settings);
+ draft.layout.rooms.find(r=>r.id==='Kitchen').name='Renamed kitchen';
+ draft.layout.levels.push({id:'floor-2',name:'Upper floor',kind:'floor'});
+ draft.layout.rooms.push({id:'room-1',name:'Studio',level:'floor-2',x:0,y:0,w:4,h:4});
+ const result=await C.save(f.h,path,snap,draft,'layout');
+ assert.deepEqual(clone(result.lights),{Kitchen:'light.kitchen'});
+ assert.equal(result.layout.rooms.find(r=>r.id==='Kitchen').name,'Renamed kitchen');
+ const fresh=await C.load(f.h,path);
+ await C.save(f.h,path,fresh,{lights:{'room-1':'light.studio'}},'room','room-1');
+ assert.deepEqual(f.raw().views[0].cards[0].lights,{Kitchen:'light.kitchen','room-1':'light.studio'});
+ assert.equal(f.raw().views[0].cards[0].custom_setting,'keep');
+});
+test('layout save rejects deleting mapped rooms, overlap and malformed IDs without writes',async()=>{
+ const f=fixture(),snap=await C.load(f.h,path),draft=clone(snap.settings);
+ draft.layout.rooms=draft.layout.rooms.filter(r=>r.id!=='Kitchen');
+ await assert.rejects(C.save(f.h,path,snap,draft,'layout'),/Remove assigned lights/);
+ const overlap=clone(snap.settings);overlap.layout.rooms[1].x=0;
+ await assert.rejects(C.save(f.h,path,snap,overlap,'layout'),/overlap/);
+ const malformed=clone(snap.settings);malformed.layout.rooms[1].id='__proto__';
+ await assert.rejects(C.save(f.h,path,snap,malformed,'layout'),/Invalid room/);
+ assert.equal(f.calls.filter(m=>m.type.endsWith('/save')).length,0);
+});

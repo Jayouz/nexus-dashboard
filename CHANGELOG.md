@@ -1,3 +1,12 @@
+## v0.2.0-alpha.5 — Configurable habitat foundation (unpublished)
+
+- Dedicated dashboard layout editor: create, rename and remove floors, detached buildings and rectangular rooms; move rooms between levels and set grid coordinates.
+- Stable room IDs preserve legacy lighting mappings when names change; deleting a room with assigned lights is blocked.
+- 2D / 3D map toggle, level picker and all-level overview; map accessible on the Rooms page on phones.
+- Configurable maps are simulated, with simple rectangular room shapes and low walls. The original demonstration retains its furniture.
+- Layout saves are admin-only, conflict-checked and persistent in Home Assistant dashboard configuration.
+- No personal floor-plan data is included. Free-form rooms, doors, open dividers, graphical dragging and a fully exploded 3D house are future work.
+
 ## v0.2.0-alpha.4 — Multiple lights and white-temperature presets
 
 - Existing room mappings support either one light ID or a list of IDs. Individual device selection and availability/state summaries.
