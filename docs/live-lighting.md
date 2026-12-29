@@ -1,4 +1,4 @@
-# v0.2.0-alpha.2 — First live lighting test
+# v0.2.0-alpha.3 — First live lighting test
 
 This branch is experimental. The main branch still contains v0.1.0. Do not install this alongside the old JavaScript resource: the custom-element name is the same.
 
@@ -10,7 +10,7 @@ This branch is experimental. The main branch still contains v0.1.0. Do not insta
 4. NEXUS starts in simulation and cannot send lighting actions while its editor is open.
 5. Press **Enable live lighting**. Only the live lighting panel is visible; simulated scenes, security, heating, assistant and power controls are not available in this mode.
 6. Select your mapped room. Check the friendly name and exact entity ID before pressing Turn on or Turn off. State is read from Home Assistant.
-7. If supported by the light, choose brightness, RGB colour or a listed device effect and press Apply. These actions may turn on the light. No action is sent by choosing a room or changing an input alone.
+7. If supported by the light, change brightness (sent on slider release), select RGB colour or choose a listed device effect. These changes are applied automatically and may turn on the light. Rapid adjustments are coalesced and serialized. Merely choosing a room or opening a picker does not send an action.
 8. Return to simulation. Reopening the dashboard or losing the connection disarms the live session.
 
 Home Assistant authorizes calls through the signed-in user's existing session. No token, external network request, area-wide command or direct WLED API is used. RGB colour is sent as RGB, not as separate RGBW white-channel values. Effects come from the entity's effect list; WLED-specific speed and intensity controls are not implemented.
@@ -32,7 +32,7 @@ Replace the example with a real entity ID. Remove the mapping to disable its liv
 - On/off and each supported action target that exact light; HA reports state separately.
 - Unavailable/unassigned lights are disabled; unsupported controls are omitted.
 - Returning to simulation, disconnecting and refreshing disarm live controls.
-- Confirm behavior on desktop, Android and iPhone. Test only intentionally selected lights.
+- Confirm behavior on desktop, Android and iPhone. Test only intentionally selected lights. Confirm automatic adjustments and verify that returning to simulation drops any unsent adjustment.
 - Errors surface in the live panel; no automatic retries.
 
 If anything is unexpected, return to simulation, remove the mapping, and reinstall the working baseline. A command already sent cannot be undone by switching modes.

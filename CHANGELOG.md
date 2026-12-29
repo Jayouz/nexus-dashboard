@@ -1,3 +1,10 @@
+## v0.2.0-alpha.3 — Direct lighting controls
+
+- Brightness commits on slider release (rapid changes coalesce), RGB colour on picker confirmation and effects on selection.
+- Removed Apply buttons; serialized adjustment commands, minimum 180 ms between starts.
+- Pending adjustments are dropped when switching rooms, disarming, editing, disconnecting or changing configuration. An already-sent command cannot be canceled.
+- Preserve input focus and show reported state separately from requested values.
+
 ## v0.2.0-alpha.2 — Direct dashboard configuration
 
 - In-dashboard Edit dashboard / Done toolbar and per-room, lighting, and read-only monitor cogs.

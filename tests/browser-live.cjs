@@ -18,15 +18,19 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.equal(await page.evaluate(()=>window.calls.length),0);
   assert.equal(await c.getByText('LIVE · real lights only').count(),1);
   assert.equal(await c.getByText('Perimeter surveillance').count(),0);
-  await c.locator('#live-brightness').fill('67');
+  assert.equal(await c.getByRole('button',{name:'Apply',exact:true}).count(),0);
+  // Drag preview does not send until committed; multiple committed changes coalesce.
+  await c.locator('#live-brightness').evaluate(el=>{el.value='61';el.dispatchEvent(new Event('input',{bubbles:true,composed:true}))});
+  await page.waitForTimeout(220);
   assert.equal(await page.evaluate(()=>window.calls.length),0);
-  await c.locator('[data-act=live-brightness]').click();
+  await c.locator('#live-brightness').evaluate(el=>{for(const value of ['64','65','67']){el.value=value;el.dispatchEvent(new Event('input',{bubbles:true,composed:true}));el.dispatchEvent(new Event('change',{bubbles:true,composed:true}))}});
+  await page.waitForFunction(()=>window.calls.length===1&&!document.querySelector('nexus-dashboard').pending);
   assert.deepEqual(await page.evaluate(()=>window.calls[0]),['light','turn_on',{brightness_pct:67},{entity_id:'light.desk'}]);
   await c.locator('#live-color').fill('#123456');
-  await c.locator('[data-act=live-color]').click();
+  await page.waitForFunction(()=>window.calls.length===2&&!document.querySelector('nexus-dashboard').pending);
   assert.deepEqual(await page.evaluate(()=>window.calls[1]),['light','turn_on',{rgb_color:[18,52,86]},{entity_id:'light.desk'}]);
   await c.locator('#live-effect').selectOption('Aurora');
-  await c.locator('[data-act=live-effect]').click();
+  await page.waitForFunction(()=>window.calls.length===3&&!document.querySelector('nexus-dashboard').pending);
   assert.deepEqual(await page.evaluate(()=>window.calls[2]),['light','turn_on',{effect:'Aurora'},{entity_id:'light.desk'}]);
   await page.evaluate(()=>{window.failCall=true});
   await c.getByRole('button',{name:'Turn off',exact:true}).click();
@@ -45,7 +49,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.equal(await c.locator('.live-state').innerText(),'Off');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/live-'+width+'.png',fullPage:true});
-  await c.getByRole('button',{name:'Return to simulation'}).click();
+  await page.evaluate(()=>{
+    const card=document.querySelector('nexus-dashboard'),el=card.shadowRoot.querySelector('#live-brightness');
+    el.value='79';el.dispatchEvent(new Event('change',{bubbles:true,composed:true}));
+    card.shadowRoot.querySelector('[data-act="mode-off"]').click();
+  });
+  await page.waitForTimeout(250);
+  assert.equal(await page.evaluate(()=>window.calls.length),5);
   await c.locator('.nav [data-act=page][data-value=lighting]').click();
   await c.getByRole('switch').click();
   assert.equal(await page.evaluate(()=>window.calls.length),5);
@@ -64,7 +74,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.deepEqual(await page.evaluate(()=>window.editorConfig),{type:'custom:nexus-dashboard',read_only_entities:['sensor.test'],lights:{'Living room':'light.desk'}});
   assert.equal(await page.evaluate(()=>window.calls.length),5);
   assert.deepEqual(errors,[]);
-  console.log(width+'px: live actions, simulation, editor, offline and failure paths passed');
+  console.log(width+'px: direct live adjustments, coalescing, cancel, simulation, editor, offline and failure paths passed');
   await page.close();
  }
  }finally{await browser.close()}
