@@ -1,0 +1,71 @@
+/* Local/mock browser integration test — NEVER connects to Home Assistant. */
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path');
+(async()=>{
+ const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),headless:true,args:['--no-sandbox']});
+ try{
+ for(const [width,height] of [[1440,1000],[390,844]]){
+  const page=await browser.newPage({viewport:{width,height}});
+  const errors=[];page.on('pageerror',err=>errors.push(err.message));
+  await page.goto('file://'+path.resolve(__dirname,'../demo/index.html'));
+  await page.evaluate(()=>{
+    const card=document.querySelector('nexus-dashboard');window.calls=[];
+    window.mock={connected:true,states:{'light.desk':{state:'on',attributes:{friendly_name:'Desk WLED',supported_color_modes:['rgbw'],brightness:128,rgb_color:[20,40,60],effect_list:['Static','Aurora'],effect:'Static'}},'light.simple':{state:'off',attributes:{friendly_name:'Kitchen light',supported_color_modes:['onoff']}},'light.dead':{state:'unavailable',attributes:{friendly_name:'Offline'}}},callService:async(...args)=>{window.calls.push(args);if(window.failCall)throw Error('Mock permission denied')}};
+    card.setConfig({type:'custom:nexus-dashboard',lights:{'Living room':'light.desk',Kitchen:'light.simple',Office:'light.dead'}});
+    card.hass=window.mock;
+  });
+  const c=page.locator('nexus-dashboard');
+  await c.getByRole('button',{name:'Enable live lighting'}).click();
+  assert.equal(await page.evaluate(()=>window.calls.length),0);
+  assert.equal(await c.getByText('LIVE · real lights only').count(),1);
+  assert.equal(await c.getByText('Perimeter surveillance').count(),0);
+  await c.locator('#live-brightness').fill('67');
+  assert.equal(await page.evaluate(()=>window.calls.length),0);
+  await c.locator('[data-act=live-brightness]').click();
+  assert.deepEqual(await page.evaluate(()=>window.calls[0]),['light','turn_on',{brightness_pct:67},{entity_id:'light.desk'}]);
+  await c.locator('#live-color').fill('#123456');
+  await c.locator('[data-act=live-color]').click();
+  assert.deepEqual(await page.evaluate(()=>window.calls[1]),['light','turn_on',{rgb_color:[18,52,86]},{entity_id:'light.desk'}]);
+  await c.locator('#live-effect').selectOption('Aurora');
+  await c.locator('[data-act=live-effect]').click();
+  assert.deepEqual(await page.evaluate(()=>window.calls[2]),['light','turn_on',{effect:'Aurora'},{entity_id:'light.desk'}]);
+  await page.evaluate(()=>{window.failCall=true});
+  await c.getByRole('button',{name:'Turn off',exact:true}).click();
+  await c.getByText('Command failed: Mock permission denied').waitFor();
+  await page.evaluate(()=>{window.failCall=false});
+  await c.locator('[data-act=live-zone][data-value=Kitchen]').click();
+  assert.equal(await c.locator('#live-brightness').count(),0);
+  await c.getByRole('button',{name:'Turn on',exact:true}).click();
+  assert.deepEqual(await page.evaluate(()=>window.calls[4]),['light','turn_on',{},{entity_id:'light.simple'}]);
+  await c.locator('[data-act=live-zone][data-value=Office]').click();
+  assert.equal(await c.getByRole('button',{name:'Turn on',exact:true}).isDisabled(),true);
+  await c.locator('[data-act=live-zone][data-value=Bedroom]').click();
+  assert.equal(await c.getByRole('button',{name:'Turn off',exact:true}).isDisabled(),true);
+  await c.locator('[data-act=live-zone][data-value="Living room"]').click();
+  await page.evaluate(()=>{window.mock={...window.mock,states:{...window.mock.states,'light.desk':{...window.mock.states['light.desk'],state:'off'}}};document.querySelector('nexus-dashboard').hass=window.mock;});
+  assert.equal(await c.locator('.live-state').innerText(),'Off');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/live-'+width+'.png',fullPage:true});
+  await c.getByRole('button',{name:'Return to simulation'}).click();
+  await c.locator('[data-act=page][data-value=lighting]').click();
+  await c.getByRole('switch').click();
+  assert.equal(await page.evaluate(()=>window.calls.length),5);
+  await c.getByRole('button',{name:'Enable live lighting'}).click();
+  await page.evaluate(()=>{const card=document.querySelector('nexus-dashboard');card.hass={...window.mock,connected:false}});
+  await c.getByText('Demo mode',{exact:true}).waitFor();
+  assert.equal(await c.getByRole('button',{name:'Enable live lighting'}).isDisabled(),true);
+  await page.evaluate(()=>{
+    const card=document.querySelector('nexus-dashboard'),ed=card.constructor.getConfigElement();
+    ed.setConfig({type:'custom:nexus-dashboard',read_only_entities:['sensor.test']});
+    ed.hass=window.mock;document.body.append(ed);window.editorConfig=null;
+    ed.addEventListener('config-changed',ev=>window.editorConfig=ev.detail.config);
+  });
+  const editor=page.locator('nexus-dashboard-editor');
+  await editor.locator('select[data-zone="Living room"]').selectOption('light.desk');
+  assert.deepEqual(await page.evaluate(()=>window.editorConfig),{type:'custom:nexus-dashboard',read_only_entities:['sensor.test'],lights:{'Living room':'light.desk'}});
+  assert.equal(await page.evaluate(()=>window.calls.length),5);
+  assert.deepEqual(errors,[]);
+  console.log(width+'px: live actions, simulation, editor, offline and failure paths passed');
+  await page.close();
+ }
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

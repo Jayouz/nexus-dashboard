@@ -1,0 +1,44 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),vm=require('node:vm');
+const ctx=vm.createContext({});
+vm.runInContext(fs.readFileSync(__dirname+'/../src/core.js','utf8')+'\n'+fs.readFileSync(__dirname+'/../src/live.js','utf8')+'\nthis.L=NexusLive;',ctx);
+const L=ctx.L;
+const normal={state:'on',attributes:{friendly_name:'Desk',supported_color_modes:['rgbw'],brightness:128,rgb_color:[20,30,40],effect_list:['Static','Aurora'],effect:'Static'}};
+const hass={connected:true,states:{'light.desk':normal,'light.simple':{state:'off',attributes:{supported_color_modes:['onoff']}},'light.dead':{state:'unavailable'},'switch.test':{state:'on'}},callService(){}};
+const config={lights:{'Living room':'light.desk','Kitchen':'light.simple','Office':'light.dead','Bedroom':'switch.test'}};
+const req=(zone,action,value,armed=true,h=hass)=>L.request(h,config,zone,action,value,armed);
+const json=x=>JSON.parse(JSON.stringify(x));
+test('enumerates lights only and rejects unsupported domain and extra mappings',()=>{
+ assert.deepEqual(json(L.choices(hass)).map(x=>x.id).sort(),['light.dead','light.desk','light.simple']);
+ assert.deepEqual(json(L.mappings({...config,lights:{...config.lights,Unknown:'light.desk'}})),{'Living room':'light.desk','Kitchen':'light.simple','Office':'light.dead'});
+});
+test('live actions require explicit opt-in, one available mapped light and connection',()=>{
+ assert.equal(req('Living room','on',null,false),null);
+ assert.equal(req('Office','on'),null);
+ assert.equal(req('Bedroom','on'),null);
+ assert.equal(req('Unknown','off'),null);
+ assert.equal(req('Living room','on',null,true,{...hass,connected:false}),null);
+ assert.equal(req('Living room','on',null,true,{...hass,callService:undefined}),null);
+ assert.deepEqual(json(req('Living room','off')),{domain:'light',service:'turn_off',data:{},target:{entity_id:'light.desk'}});
+});
+test('brightness bounds and capability checks',()=>{
+ assert.deepEqual(json(req('Living room','brightness',42)).data,{brightness_pct:42});
+ for(const v of [0,-1,101,NaN,42.5,'50'])assert.equal(req('Living room','brightness',v),null);
+ assert.equal(req('Kitchen','brightness',50),null);
+});
+test('only supported RGB colours and advertised effects are sent',()=>{
+ assert.deepEqual(json(req('Living room','color','#1122ff')).data,{rgb_color:[17,34,255]});
+ assert.equal(req('Kitchen','color','#1122ff'),null);
+ assert.equal(req('Living room','color','red'),null);
+ assert.equal(req('Living room','effect','not advertised'),null);
+ assert.deepEqual(json(req('Living room','effect','Aurora')).data,{effect:'Aurora'});
+ assert.equal(req('Living room','toggle'),null);
+ assert.equal(req('Living room','scene'),null);
+});
+test('live state reads actual brightness/effect and does not assume unavailable is off',()=>{
+ assert.equal(L.info(hass,'light.desk').brightness,50);
+ assert.equal(L.info(hass,'light.desk').effect,'Static');
+ assert.equal(L.info(hass,'light.dead').available,false);
+ assert.equal(L.info(hass,'switch.test'),null);
+});

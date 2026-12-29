@@ -1,3 +1,11 @@
+## v0.2.0-dev — Live lighting preview
+
+- Visual mapping of four existing example rooms to explicitly selected Home Assistant light entities.
+- Session-only opt-in to live lighting; simulation remains the default.
+- Single-target on/off, brightness, RGB colour and advertised device effects; unsupported features disabled.
+- No live scenes, climate, security, assistant or other controls.
+- Mocked action, failure, reconnect, editor and responsive browser tests.
+
 # NEXUS release history
 
 ## v0.1.0 – initial test release

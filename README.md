@@ -2,7 +2,7 @@
 
 A sci-fi-inspired, responsive Home Assistant dashboard card with a desktop command bridge and a compact mobile interface.
 
-**Development preview v0.1.0.** All device controls run in simulation mode. NEXUS does not send Home Assistant service calls or require separate credentials. The optional entity monitor can display explicitly selected real entity states, read-only. Camera imagery, house geometry, energy flow and homelab telemetry are examples rather than live measurements.
+**Development branch v0.2.0-dev.** Simulation remains the default. A separate live lighting mode uses explicitly selected Home Assistant light entities and the signed-in user's existing connection. Only individual light on/off, supported brightness, RGB colour and advertised device effects can send actions. Other systems remain simulated. See [live lighting configuration and test instructions](docs/live-lighting.md). The screenshots below show the original simulation baseline.
 
 ## Desktop and mobile previews
 
@@ -57,7 +57,7 @@ Add real entity IDs only if you want to see their current states. For example (r
           - light.example_test_light
 ```
 
-These entries show up to 12 selected states in a separate monitor. Controls elsewhere in the UI still only change demo state. Unknown and unavailable entities are shown as unavailable.
+These entries show up to 12 selected states in a separate monitor. Controls in simulation mode only change demo state; explicit live lighting mode is separate. Unknown and unavailable entities are shown as unavailable.
 
 ## Run the standalone demo
 

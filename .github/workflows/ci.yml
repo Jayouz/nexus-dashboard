@@ -26,3 +26,16 @@ jobs:
           node --test tests/*.test.cjs
       - name: Verify Marketplace metadata
         run: python3 tests/check_marketplace.py
+      - name: Install browser test tooling
+        run: |
+          npm install --no-save --no-package-lock playwright@1.62.1
+          npx playwright install --with-deps chromium
+      - name: Test mocked live controls on desktop and mobile
+        run: |
+          mkdir -p /tmp/nexus-live-shots
+          SCREENSHOT_DIR=/tmp/nexus-live-shots node tests/browser-live.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-lighting-previews
+          path: /tmp/nexus-live-shots/*.png
+          if-no-files-found: error
