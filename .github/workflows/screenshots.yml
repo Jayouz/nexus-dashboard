@@ -1,0 +1,56 @@
+name: Capture demo screenshots
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/screenshots.yml'
+      - 'tests/screenshots.cjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install browser test tooling
+        run: |
+          npm install --no-save --no-package-lock playwright@1.62.1
+          npx playwright install --with-deps chromium
+      - name: Capture desktop and mobile screenshots
+        run: node tests/screenshots.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-screenshots
+          path: docs/images/*.png
+          if-no-files-found: error
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: capture
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: demo-screenshots
+          path: docs/images
+      - name: Commit generated documentation screenshots
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/images/desktop.png docs/images/mobile.png
+          if git diff --cached --quiet; then
+            echo "No changes to screenshots."
+          else
+            git commit -m "docs: refresh NEXUS demo screenshots"
+            git push origin main
+          fi

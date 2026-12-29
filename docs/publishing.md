@@ -1,6 +1,6 @@
 # Publish your own NEXUS repository
 
-This archive is a complete repository starter, not an already-published GitHub project. Review the files before publishing. It contains example values and no device credentials or installation-specific configuration. Keep any future personal entity IDs, network addresses or secrets out of the public repository. Decide on a suitable license before inviting public contributions; no license is assigned in this starter.
+This archive is a complete repository starter, not an already-published GitHub project. Review the files before publishing. It contains example values and no device credentials or installation-specific configuration. Keep any future personal entity IDs, network addresses or secrets out of the public repository. The project is licensed under MIT; retain the licence notice in redistributed copies.
 
 ## Suggested setup on GitHub
 

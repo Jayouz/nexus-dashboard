@@ -77,3 +77,7 @@ Remove the test dashboard, then uninstall NEXUS from the Marketplace. Remove onl
 - [Custom card developer guide](https://contributors.home-assistant.io/frontend/custom-ui/card/)
 
 NEXUS is an independent development project, not a Home Assistant official integration.
+
+## Licence
+
+NEXUS Orbital is released under the [MIT licence](LICENSE).
