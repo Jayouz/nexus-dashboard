@@ -46,7 +46,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/live-'+width+'.png',fullPage:true});
   await c.getByRole('button',{name:'Return to simulation'}).click();
-  await c.locator('[data-act=page][data-value=lighting]').click();
+  await c.locator('.nav [data-act=page][data-value=lighting]').click();
   await c.getByRole('switch').click();
   assert.equal(await page.evaluate(()=>window.calls.length),5);
   await c.getByRole('button',{name:'Enable live lighting'}).click();
