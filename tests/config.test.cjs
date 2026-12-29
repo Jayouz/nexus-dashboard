@@ -91,3 +91,12 @@ test('irregular outlines and marked edges survive guarded storage and light edit
  await C.save(f.h,path,fresh,{lights:{Kitchen:['light.kitchen','light.other']}},'room','Kitchen');
  assert.deepEqual(f.raw().views[0].cards[0].layout.features,draft.layout.features);
 });
+
+test('stair connection persists without changing light assignments or sending a device command',async()=>{
+ const f=fixture(),snap=await C.load(f.h,path),draft=clone(snap.settings);
+ draft.layout.levels.push({id:'floor-2',name:'Upper floor',kind:'floor'});
+ draft.layout.rooms.push({id:'room-1',name:'Landing',level:'floor-2',x:0,y:0,w:3,h:3});
+ draft.layout.stairs=[{from:{room:'Kitchen',x:1,y:1},to:{room:'room-1',x:1.5,y:1.5}}];
+ const out=await C.save(f.h,path,snap,draft,'layout');
+ assert.deepEqual(clone(out.layout.stairs),draft.layout.stairs);assert.equal(out.lights.Kitchen,'light.kitchen');
+});

@@ -1,3 +1,12 @@
+## v0.2.0-alpha.8 — Exploded house and stair links (unpublished)
+
+- Room deletion requires named confirmation from either toolbar or numeric settings; cancel keeps the room.
+- Optional exploded 3D house view aligns all floors to a shared grid, scale and rotation; detached buildings remain separate.
+- Graphically place two linked stair landings on distinct house floors, with half-grid snapping, validated room-relative positions, and cancellation.
+- Landing markers and destination floor buttons appear in the ordinary map; exploded view draws the connection between floors.
+- Removing a room removes attached links only after confirmation; configuration Save/Cancel remains unchanged.
+- No physical stair mesh, device positioning or live map illumination yet.
+
 ## v0.2.0-alpha.7 — Layout editor toolbar refinements
 
 - Layout configuration opens from the floor-plan panel cog in dashboard Edit mode.

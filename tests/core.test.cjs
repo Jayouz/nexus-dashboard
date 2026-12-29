@@ -44,3 +44,17 @@ test('wall openings follow their room, split walls and reject invalid or overlap
  r.x=10;const moved=C.layout({layout:l});assert.ok(C.wallSegments(moved.rooms,moved.features).some(e=>e.kind==='door'&&e.a[0]===11));
  r.w=2;assert.throws(()=>C.layout({layout:l}),/no longer fits/);
 });
+
+test('stair landings link different house floors and follow their owning rooms',()=>{
+ const l=C.defaultLayout();l.levels.push({id:'floor-2',name:'Upper',kind:'floor'},{id:'floor-3',name:'Annex',kind:'building'});
+ C.addRoom(l,'floor-2');C.addRoom(l,'floor-3');
+ const from=C.stairEndpoint(l.rooms,'floor-1',1.5,1.5),to=C.stairEndpoint(l.rooms,'floor-2',2,2);
+ l.stairs=[{from,to}];const result=C.layout({layout:l});
+ assert.deepEqual(result.stairs,l.stairs);assert.equal(C.floorLevels(result).length,2);
+ const upper=l.rooms.find(r=>r.id===to.room);upper.x=8;assert.deepEqual(C.stairPoint(l.rooms,to),{level:'floor-2',x:10,y:2});
+ assert.throws(()=>C.stairEndpoint(l.rooms,'floor-1',0,0),/inside a room/);
+ l.stairs=[{from,to:{room:'Kitchen',x:1,y:1}}];assert.throws(()=>C.layout({layout:l}),/different floors/);
+ l.stairs=[{from,to:{room:'room-2',x:1,y:1}}];assert.throws(()=>C.layout({layout:l}),/house floors/);
+ l.stairs=[{from,to},{from:to,to:from}];assert.throws(()=>C.layout({layout:l}),/already exists/);
+ l.stairs=[{from,to}];upper.w=1;assert.throws(()=>C.layout({layout:l}),/inside rooms/);
+});

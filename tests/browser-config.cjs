@@ -105,9 +105,27 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await tool('door');await drag(0,8,2,8);
   assert.equal(await dg.locator('[data-graph=room]').inputValue(),'room-5');
   await dg.locator('.graph-manage [data-act=layout-graph-delete-room]').click();
+  await dg.getByRole('heading',{name:'Delete room?'}).waitFor();
+  await dg.getByText(/1 attached doorway\/divider marks/).waitFor();
+  await dg.getByRole('button',{name:'Keep room'}).click();
+  assert.ok(await dg.locator('[data-layout-id="room-5"]').count()>0);
+  await dg.locator('.graph-manage [data-act=layout-graph-delete-room]').click();
+  await dg.getByRole('button',{name:'Confirm delete'}).click();
   assert.equal(await dg.locator('[data-layout-id="room-5"]').count(),0);
   assert.equal(await dg.locator('[data-graph=room]').inputValue(),'');
   assert.equal(await dg.getByRole('button',{name:'Delete room',exact:true}).isDisabled(),true);
+  // Connect two house floors with a stair landing; detached buildings cannot be destinations.
+  await tool('stairs');await tap(2,2);
+  await dg.getByText('First landing placed. Select another floor.').waitFor();
+  await dg.locator('[data-graph=level]').selectOption('floor-3');
+  assert.equal(await dg.locator('[data-graph=level]').inputValue(),'floor-2');
+  await dg.locator('[data-graph=level]').selectOption('floor-1');
+  await tap(1.5,1.5);
+  await dg.getByText('Stair connection added to draft.').waitFor();
+  await dg.locator('[data-graph=level]').selectOption('floor-2');
+  // Cancel an unfinished stair placement before saving.
+  await tool('stairs');await tap(2,2);
+  await dg.getByRole('button',{name:'Cancel stair connection'}).click();
   const image=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=32;c.height=24;c.getContext('2d').fillRect(0,0,8,8);return c.toDataURL().split(',')[1]});
   await dg.locator('[data-graph=image]').setInputFiles({name:'fictional.png',mimeType:'image/png',buffer:Buffer.from(image,'base64')});
   await dg.getByText('Trace image loaded locally.').waitFor();
@@ -121,6 +139,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.equal(saved.rooms.find(r=>r.id==='room-3').points.length,6);
   assert.deepEqual(saved.rooms.find(r=>r.id==='room-4'),{id:'room-4',name:'New room',level:'floor-2',x:12,y:4,w:4,h:4});
   assert.equal(saved.features.length,2);
+  assert.deepEqual(saved.stairs,[{from:{room:'room-1',x:2,y:2},to:{room:'Living room',x:1.5,y:1.5}}]);
   assert.ok(!saved.rooms.some(r=>r.id==='room-5'));
   assert.equal(saved.levels.find(l=>l.id==='floor-3').kind,'building');
   assert.ok(!JSON.stringify(saved).includes('fictional.png')&&!JSON.stringify(saved).includes('data:image'));
@@ -138,10 +157,34 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.equal(await dg.locator('[data-graph=level]').inputValue(),'floor-2');
   await dg.locator('[data-graph=room]').selectOption('room-4');
   await dg.getByRole('button',{name:'Delete room',exact:true}).click();
+  await dg.getByRole('button',{name:'Keep room'}).click();
+  assert.ok(await dg.locator('[data-layout-id="room-4"]').count()>0);
+  await dg.locator('[data-graph=room]').selectOption('room-1');
+  await dg.getByRole('button',{name:'Delete room',exact:true}).click();
+  await dg.getByText(/1 stair connections/).waitFor();
+  await dg.getByRole('button',{name:'Confirm delete'}).click();
+  assert.equal(await dg.locator('[data-layout-id="room-1"]').count(),0);
+  assert.equal(await dg.locator('[data-act=layout-graph-remove-stair]').count(),0);
   await dg.getByRole('button',{name:'Cancel',exact:true}).click();
   assert.ok(await page.evaluate(()=>window.raw.views[0].cards[0].layout.rooms.some(r=>r.id==='room-4')));
+  assert.equal(await page.evaluate(()=>window.raw.views[0].cards[0].layout.stairs.length),1);
+  await c.locator('[data-act=map-stair][data-value=floor-1]').click();
+  assert.equal(await c.locator('[data-map-level]').inputValue(),'floor-1');
   await c.getByRole('button',{name:'3D',exact:true}).click();
   await c.locator('[data-map-level]').selectOption('all');
+  assert.equal(await c.locator('[data-map-canvas]').count(),3);
+  await c.getByRole('button',{name:'Exploded',exact:true}).click();
+  assert.equal(await c.locator('[data-map-stack]').count(),1);
+  assert.equal(await c.locator('[data-map-canvas]').count(),1); // detached building remains separate
+  assert.equal(await c.locator('[data-map-canvas]').getAttribute('data-map-canvas'),'floor-3');
+  await c.getByRole('button',{name:'↻ Rotate'}).click();
+  await c.getByRole('button',{name:'Walls',exact:true}).click();
+  if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/exploded-'+width+'.png',fullPage:true});
+  await c.locator('[data-act=map-stair][data-value=floor-2]').click();
+  assert.equal(await c.locator('[data-map-stack]').count(),0);
+  assert.equal(await c.locator('[data-map-level]').inputValue(),'floor-2');
+  await c.locator('[data-map-level]').selectOption('all');
+  await c.getByRole('button',{name:'Exploded',exact:true}).click();
   assert.equal(await c.locator('[data-map-canvas]').count(),3);
   if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/layout-'+width+'.png',fullPage:true});
   // A custom room has its own separately configurable light list.

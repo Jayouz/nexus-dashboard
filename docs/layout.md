@@ -1,6 +1,6 @@
 # Habitat layout — development preview
 
-NEXUS starts with the fictional four-room demonstration. Existing lights remain mapped using their original room IDs. The new layout appears on the Rooms tab and, on desktop, the Bridge. Switch between 2D and 3D, choose a level or All floors, and rotate or hide low walls in 3D. On smaller screens the initial selection is a single level. All floors shows separate floor/building diagrams; it does not yet draw an exploded 3D building.
+NEXUS starts with the fictional four-room demonstration. Existing lights remain mapped using their original room IDs. The new layout appears on the Rooms tab and, on desktop, the Bridge. Switch between 2D and 3D, choose a level or All floors, and rotate or hide low walls in 3D. On smaller screens the initial selection is a single level. All floors shows separate diagrams by default. Select **3D**, **All floors**, then **Exploded** to display house floors as a vertically separated stack. All floors share the same grid origin, scale and rotation; their order in the level list is bottom to top. Detached buildings remain separate. Rotation and wall visibility apply to the entire stack. Exploded is a view-only option, not a new saved layout.
 
 ## Configure your own layout
 
@@ -13,7 +13,7 @@ NEXUS starts with the fictional four-room demonstration. Existing lights remain 
 7. To trace a sketch, choose a PNG, JPEG or WebP image (up to 8 MB and 8192 pixels per dimension). The image fits the current grid at import and stays fixed in grid coordinates while you draw. It is only an editor-local reference; it is never saved, uploaded or included in the dashboard.
 
 8. Use **Save configuration**. Invalid geometry, overlapping rooms, unassigned level references and stale dashboard edits are refused. Cancel discards draft changes. At least one room and one level are required.
-9. Select a room cog to add or remove its lights. Select a room and use **Delete room** above the drawing grid (or the numeric room settings). Remove assigned lights before deleting a room; at least one room must remain. Deleting a room also deletes its attached doorway/divider marks in the draft. Cancel discards changes. Move or remove rooms before deleting their level. Renaming a room does not change its ID.
+9. Select a room cog to add or remove its lights. Select a room and use **Delete room** above the drawing grid (or the numeric room settings). Remove assigned lights before deleting a room; at least one room must remain. The confirmation names the room and counts attached doorway/divider marks and stair connections that would be deleted. Choose **Keep room** to return without deleting, or **Confirm delete** to remove the room and its attached marks/connections from the draft. Cancel configuration discards draft changes. Move or remove rooms before deleting their level. Renaming a room does not change its ID.
 10. Select **Done**, open Rooms, and test both projections and floor selection. A new room starts with simulated lighting off. Real lighting still requires explicit live-mode opt-in.
 
 The layout supports 16 levels, 64 rooms, and 256 doorway/divider marks, with positive integer dimensions inside a 1000 × 1000 grid. The coordinate system is intentionally unitless, not a measured architectural drawing. Layout is saved in the dedicated dashboard card configuration, not browser-local storage. The example below is fictional; do not publish your actual house layout or entity IDs.
@@ -48,10 +48,16 @@ lights:
   room-1: light.example_lamp
 ```
 
-Optional `points` is an array of [x,y] offsets relative to the room bounding box. Optional `features` is a layout-level list of {room, kind, a, b} entries with endpoints relative to the owning room and kind door or divider. Older alpha versions do not understand these fields; back up the dashboard configuration before downgrading.
+Optional `points` is an array of [x,y] offsets relative to the room bounding box. Optional `features` is a layout-level list of {room, kind, a, b} entries with endpoints relative to the owning room and kind door or divider. Optional layout-level `stairs` contains {from, to}, each with room, x and y relative to that room. Older alpha versions do not understand these fields; back up the dashboard configuration before downgrading.
 
 For the initial migration, use the dashboard editor instead of replacing the layout via YAML if you have existing light assignments. Renaming and moving preserve stable room IDs; manual removal or alteration of IDs can invalidate mappings. The visual editor can assign lights to existing custom rooms. Layout editing currently requires a dedicated storage dashboard; YAML users can configure layout manually.
 
+## Stair connections
+
+In Edit layout, select **Stairs**, tap a landing point inside a room, select a different house floor, and tap its destination landing. Use **Cancel stair connection** to discard an unfinished link. The first and second points can be on nonadjacent floors; the level list determines which direction is up. Landings snap to half-grid units so small rooms have usable interior points. Both points must be inside rooms on distinct house floors; detached buildings cannot be linked. Stair connections are markers and links, not architectural stair meshes.
+
+In the standard 2D/3D views an arrow shows each landing and a **Stairs → [floor name]** button switches directly to the destination floor. In Exploded mode, a dashed green line connects the two landings. Stair links are room-relative, so moving a room moves its landing; if resizing or redrawing makes a landing invalid, remove the connection before changing the room. Remove links from the Stair connections list. Up to 128 links are supported.
+
 ## Limitations
 
-This is the graphical layout development milestone. Room shapes use orthogonal grid polygons (4–32 vertices), with no curves, holes or diagonal walls; stairs, furniture editing, device placement, independent wall drawing and exploded 3D rendering are not implemented yet. The trace image has fit-to-grid placement only, rather than independent pan, scale or rotation. Floor maps reflect simulation rather than real lighting states. View and floor selection are session-only. Original demo furniture and scenes are illustrative only. No device command is sent by layout editing.
+This is the graphical layout development milestone. Room shapes use orthogonal grid polygons (4–32 vertices), with no curves, holes or diagonal walls; physical 3D stair meshes, furniture editing, device placement and independent wall drawing are not implemented yet. The trace image has fit-to-grid placement only, rather than independent pan, scale or rotation. Floor maps reflect simulation rather than real lighting states. View and floor selection are session-only. Original demo furniture and scenes are illustrative only. No device command is sent by layout editing.

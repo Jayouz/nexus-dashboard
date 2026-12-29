@@ -55,6 +55,32 @@ const NexusCore = (() => {
       for(let i=0;i<ends.length-1;i++){const lo=ends[i],hi=ends[i+1],cover=segs.filter(s=>s.lo<=lo&&s.hi>=hi);if(!cover.some(s=>!s.kind))continue;const kind=cover.find(s=>s.kind)?.kind??'wall';out.push({a:k===0?[c,lo]:[lo,c],b:k===0?[c,hi]:[hi,c],kind});}
     }return out;
   }
+  // Stair landings are room-local grid points, so they follow room movement.
+  function interior(r,x,y){
+    const p=corners(r);if(!contains(p,x,y))return false;
+    return !edges(p).some(([a,b])=>a[0]===b[0]?x===a[0]&&y>=Math.min(a[1],b[1])&&y<=Math.max(a[1],b[1]):y===a[1]&&x>=Math.min(a[0],b[0])&&x<=Math.max(a[0],b[0]));
+  }
+  function stairEndpoint(rooms,level,x,y){
+    const r=rooms.find(r=>r.level===level&&interior(r,x,y));
+    if(!r)throw Error('Place the stair landing inside a room.');
+    return {room:r.id,x:x-r.x,y:y-r.y};
+  }
+  const stairPoint=(rooms,e)=>{const r=rooms.find(r=>r.id===e.room);return r?{level:r.level,x:r.x+e.x,y:r.y+e.y}:null};
+  const floorLevels=l=>l.levels.filter(v=>v.kind==='floor');
+  function validateStairs(stairs,rooms,levels){
+    if(!Array.isArray(stairs)||stairs.length>128)throw Error('At most 128 stair connections are supported.');
+    const seen=new Set(),half=v=>Number.isFinite(v)&&Number.isInteger(v*2);
+    return stairs.map(s=>{
+      const endpoints=[s?.from,s?.to].map(e=>{
+        const r=rooms.find(r=>r.id===e?.room);
+        if(!r||!half(e.x)||!half(e.y)||!interior(r,r.x+e.x,r.y+e.y)||levels.find(v=>v.id===r.level)?.kind!=='floor')throw Error('Stair landings must be inside rooms on house floors.');
+        return {point:{room:r.id,x:e.x,y:e.y},level:r.level};
+      });
+      if(endpoints[0].level===endpoints[1].level)throw Error('Stairs must connect two different floors.');
+      const [from,to]=endpoints.map(e=>e.point),key=[JSON.stringify(from),JSON.stringify(to)].sort().join('|');
+      if(seen.has(key))throw Error('This stair connection already exists.');seen.add(key);return {from,to};
+    });
+  }
   function layout(config){
     const l=config?.layout;if(l===undefined)return defaultLayout();
     if(!l||l.version!==1||!Array.isArray(l.levels)||!Array.isArray(l.rooms)||l.levels.length<1||l.levels.length>16||l.rooms.length<1||l.rooms.length>64)throw Error('Invalid layout: use 1–16 levels and 1–64 rooms.');
@@ -75,7 +101,7 @@ const NexusCore = (() => {
         if(marks.some(m=>m.level===r.level&&m.k===s.k&&m.c===s.c&&m.lo<s.hi&&s.lo<m.hi))throw Error('Doorways and dividers cannot overlap.');
         marks.push({...s,level:r.level});return {room:r.id,kind:f.kind,a:[...f.a],b:[...f.b]};
       });
-    }return result;
+    }if(l.stairs!==undefined)result.stairs=validateStairs(l.stairs,rooms,levels);return result;
   }
   const zones=config=>layout(config).rooms.map(r=>r.id);
   const nextId=(items,prefix)=>{let n=1;while(items.some(r=>r.id===prefix+'-'+n))n++;return prefix+'-'+n;};
@@ -138,6 +164,6 @@ const NexusCore = (() => {
     if(!v||['unavailable','unknown'].includes(v.state)) return null;
     return {value:String(v.state), unit:String(v.attributes?.unit_of_measurement??''),name:String(v.attributes?.friendly_name??id)};
   }
-  return {layout,corners,edges,contains,parts,shapeFromPoints,featureFromLine,wallSegments,defaultLayout,zones,nextId,addRoom,syncRooms,initialState,metrics,editRoom,setTarget,scene,command,readEntity,palette,roomNames,effects,clamp};
+  return {layout,interior,stairEndpoint,stairPoint,floorLevels,corners,edges,contains,parts,shapeFromPoints,featureFromLine,wallSegments,defaultLayout,zones,nextId,addRoom,syncRooms,initialState,metrics,editRoom,setTarget,scene,command,readEntity,palette,roomNames,effects,clamp};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=NexusCore;
