@@ -5,15 +5,15 @@ NEXUS starts with the fictional four-room demonstration. Existing lights remain 
 ## Configure your own layout
 
 1. Open the dedicated NEXUS storage dashboard as an administrator.
-2. Select **Edit dashboard** then **Edit layout**.
-3. Rename the existing rooms and level, or add floors/buildings with **Add floor / building**. Choose the level type.
+2. Select **Edit dashboard**, open the Rooms tab (or the desktop Bridge), then use the **Edit layout** cog on the floor-plan panel.
+3. Rename the existing rooms and level, or add floors/buildings with **New floor / building** in the graphical toolbar. The new level is selected immediately; choose Floor or Detached building using the Level type selector.
 4. Select the editing level above the grid. Use **Draw room** and drag between opposite corners, or **Draw outline** and tap each right-angle corner in sequence. Select **Finish outline** to close the shape. L-shaped rooms and other simple orthogonal polygons are supported (no diagonal edges or holes).
 5. Use **Move** to drag a room, or **Resize** and drag a rectangular room's lower-right corner. For irregular rooms, select the room and use **Redraw room**; the same ID and light assignments are retained. Use the settings below the grid for exact numeric coordinates, room names and level assignment. Select **Fit grid** if rooms are outside the current view; **Expand grid** gives more space.
 6. Use **Doorway** or **Divider** and drag along an existing room edge. Yellow indicates a doorway; a dashed red line is a room divider without an extruded wall. Both render in 2D and 3D. A mark follows its owning room if moved. If resizing or redrawing would invalidate a mark, remove it first. Marks cannot overlap.
 7. To trace a sketch, choose a PNG, JPEG or WebP image (up to 8 MB and 8192 pixels per dimension). The image fits the current grid at import and stays fixed in grid coordinates while you draw. It is only an editor-local reference; it is never saved, uploaded or included in the dashboard.
 
 8. Use **Save configuration**. Invalid geometry, overlapping rooms, unassigned level references and stale dashboard edits are refused. Cancel discards draft changes. At least one room and one level are required.
-9. Select a room cog to add or remove its lights. Remove assigned lights before deleting a room; move or remove its rooms before deleting a level. Renaming a room does not change its ID.
+9. Select a room cog to add or remove its lights. Select a room and use **Delete room** above the drawing grid (or the numeric room settings). Remove assigned lights before deleting a room; at least one room must remain. Deleting a room also deletes its attached doorway/divider marks in the draft. Cancel discards changes. Move or remove rooms before deleting their level. Renaming a room does not change its ID.
 10. Select **Done**, open Rooms, and test both projections and floor selection. A new room starts with simulated lighting off. Real lighting still requires explicit live-mode opt-in.
 
 The layout supports 16 levels, 64 rooms, and 256 doorway/divider marks, with positive integer dimensions inside a 1000 × 1000 grid. The coordinate system is intentionally unitless, not a measured architectural drawing. Layout is saved in the dedicated dashboard card configuration, not browser-local storage. The example below is fictional; do not publish your actual house layout or entity IDs.

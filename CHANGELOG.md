@@ -1,3 +1,10 @@
+## v0.2.0-alpha.7 — Layout editor toolbar refinements
+
+- Layout configuration opens from the floor-plan panel cog in dashboard Edit mode.
+- New floor / building in the graphical toolbar automatically selects the new level; choose its type at the top of the editor.
+- Delete the selected room directly from the toolbar. Rooms with assigned lights and the last room are protected; deleted rooms' attached marks are removed from the draft.
+- Opening the editor from a specific floor selects that floor. Save and Cancel continue to use the guarded dashboard configuration transaction.
+
 ## v0.2.0-alpha.6 — Graphical layout editor (unpublished)
 
 - Snap-to-grid pointer drawing, moving, rectangular resizing and orthogonal room outlines; redraw a selected room without changing its ID.

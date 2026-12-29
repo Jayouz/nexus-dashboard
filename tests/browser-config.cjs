@@ -57,16 +57,27 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.equal(await page.evaluate(()=>window.writes.length),2);
   await dg.getByRole('button',{name:'Cancel',exact:true}).click();
   // Layout editing uses stable IDs and the same guarded storage transaction.
-  await c.getByRole('button',{name:'Edit layout',exact:true}).click();
+  await c.locator('.nav [data-act=page][data-value=habitat]').click();
+  assert.equal(await c.locator('.mode-banner [data-kind=layout]').count(),0);
+  const layoutCog=c.locator('.panel > .cog[data-kind=layout]');
+  assert.equal(await layoutCog.count(),1);
+  await layoutCog.click();
+  assert.equal(await dg.locator('.graph-manage [data-act=layout-graph-delete-room]').isDisabled(),true);
+  await dg.locator('[data-graph=room]').selectOption('Kitchen');
+  assert.equal(await dg.getByRole('button',{name:'Delete room',exact:true}).isDisabled(),true);
+  assert.match(await dg.getByRole('button',{name:'Delete room',exact:true}).getAttribute('title'),/Remove assigned lights/);
   await dg.locator('[data-layout-id="Kitchen"][data-layout-key="name"]').fill('Renamed kitchen');
   assert.equal(await dg.locator('[data-act=layout-remove-room][data-value=Kitchen]').isDisabled(),true);
-  await dg.getByRole('button',{name:'Add floor / building'}).click();
+  await dg.getByRole('button',{name:'New floor / building'}).click();
+  assert.equal(await dg.locator('[data-graph=level]').inputValue(),'floor-2');
   await dg.locator('[data-layout-id="floor-2"][data-layout-key="name"]').fill('Upper floor');
   await dg.locator('[data-act=layout-add-room][data-value="floor-2"]').click();
   await dg.locator('[data-layout-id="room-1"][data-layout-key="name"]').fill('Studio');
-  await dg.getByRole('button',{name:'Add floor / building'}).click();
+  await dg.getByRole('button',{name:'New floor / building'}).click();
+  assert.equal(await dg.locator('[data-graph=level]').inputValue(),'floor-3');
   await dg.locator('[data-layout-id="floor-3"][data-layout-key="name"]').fill('Detached annex');
-  await dg.locator('[data-layout-id="floor-3"][data-layout-key="kind"]').selectOption('building');
+  await dg.locator('[data-graph=kind]').selectOption('building');
+  assert.equal(await dg.locator('[data-layout-id="floor-3"][data-layout-key="kind"]').inputValue(),'building');
   await dg.locator('[data-act=layout-add-room][data-value="floor-3"]').click();
   await dg.locator('[data-layout-id="room-2"][data-layout-key="name"]').fill('Hobby room');
   // Graphical editor: actual pointer interactions on the responsive canvas.
@@ -89,6 +100,14 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await tool('resize');await drag(15,7,16,8);
   await tool('door');await drag(6,1,8,1);
   await tool('divider');await drag(5,2,5,4);
+  // Delete a newly drawn room and its attached mark from the draft using the toolbar.
+  await tool('rect');await drag(0,8,3,11);
+  await tool('door');await drag(0,8,2,8);
+  assert.equal(await dg.locator('[data-graph=room]').inputValue(),'room-5');
+  await dg.locator('.graph-manage [data-act=layout-graph-delete-room]').click();
+  assert.equal(await dg.locator('[data-layout-id="room-5"]').count(),0);
+  assert.equal(await dg.locator('[data-graph=room]').inputValue(),'');
+  assert.equal(await dg.getByRole('button',{name:'Delete room',exact:true}).isDisabled(),true);
   const image=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=32;c.height=24;c.getContext('2d').fillRect(0,0,8,8);return c.toDataURL().split(',')[1]});
   await dg.locator('[data-graph=image]').setInputFiles({name:'fictional.png',mimeType:'image/png',buffer:Buffer.from(image,'base64')});
   await dg.getByText('Trace image loaded locally.').waitFor();
@@ -102,6 +121,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.equal(saved.rooms.find(r=>r.id==='room-3').points.length,6);
   assert.deepEqual(saved.rooms.find(r=>r.id==='room-4'),{id:'room-4',name:'New room',level:'floor-2',x:12,y:4,w:4,h:4});
   assert.equal(saved.features.length,2);
+  assert.ok(!saved.rooms.some(r=>r.id==='room-5'));
+  assert.equal(saved.levels.find(l=>l.id==='floor-3').kind,'building');
   assert.ok(!JSON.stringify(saved).includes('fictional.png')&&!JSON.stringify(saved).includes('data:image'));
 
   assert.equal(await page.evaluate(()=>window.raw.views[0].cards[0].lights.Kitchen),'light.kitchen');
@@ -113,6 +134,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await c.locator('[data-map-level]').selectOption('floor-2');
   assert.equal(await c.locator('[data-map-canvas]').count(),1);
   assert.equal(await c.locator('[data-map-canvas]').getAttribute('data-map-canvas'),'floor-2');
+  await layoutCog.click();
+  assert.equal(await dg.locator('[data-graph=level]').inputValue(),'floor-2');
+  await dg.locator('[data-graph=room]').selectOption('room-4');
+  await dg.getByRole('button',{name:'Delete room',exact:true}).click();
+  await dg.getByRole('button',{name:'Cancel',exact:true}).click();
+  assert.ok(await page.evaluate(()=>window.raw.views[0].cards[0].layout.rooms.some(r=>r.id==='room-4')));
   await c.getByRole('button',{name:'3D',exact:true}).click();
   await c.locator('[data-map-level]').selectOption('all');
   assert.equal(await c.locator('[data-map-canvas]').count(),3);
