@@ -4,6 +4,18 @@ A sci-fi-inspired, responsive Home Assistant dashboard card with a desktop comma
 
 **Development preview v0.1.0.** All device controls run in simulation mode. NEXUS does not send Home Assistant service calls or require separate credentials. The optional entity monitor can display explicitly selected real entity states, read-only. Camera imagery, house geometry, energy flow and homelab telemetry are examples rather than live measurements.
 
+## Desktop and mobile previews
+
+Screenshots captured automatically from the standalone development build. All device values are simulated.
+
+### Desktop command bridge
+
+![NEXUS Orbital desktop dashboard](docs/images/desktop.png)
+
+### Mobile dashboard
+
+![NEXUS Orbital mobile dashboard](docs/images/mobile.png)
+
 ## Features
 
 - Responsive desktop and phone layouts
