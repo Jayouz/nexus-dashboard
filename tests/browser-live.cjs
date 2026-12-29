@@ -73,8 +73,40 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await editor.locator('select[data-zone="Living room"]').selectOption('light.desk');
   assert.deepEqual(await page.evaluate(()=>window.editorConfig),{type:'custom:nexus-dashboard',read_only_entities:['sensor.test'],lights:{'Living room':'light.desk'}});
   assert.equal(await page.evaluate(()=>window.calls.length),5);
+  // Multi-light room and per-device temperature support.
+  await page.evaluate(()=>{
+    window.calls=[];
+    const card=document.querySelector('nexus-dashboard');card.setConfig({type:'custom:nexus-dashboard',lights:{Bedroom:['light.desk','light.simple','light.ct','light.dead']}});
+    window.mock={...window.mock,connected:true,states:{...window.mock.states,'light.ct':{state:'on',attributes:{friendly_name:'Bedside tunable white',supported_color_modes:['color_temp'],min_color_temp_kelvin:2700,max_color_temp_kelvin:5000,color_temp_kelvin:3000,brightness:150}}}};
+    card.hass=window.mock;
+  });
+  await c.getByRole('button',{name:'Enable live lighting'}).click();
+  assert.equal(await c.locator('[data-act=live-device]').count(),4);
+  await c.locator('[data-act=live-device][data-value="light.ct"]').click();
+  assert.equal(await c.locator('#live-color').count(),0);
+  assert.equal(await c.locator('[data-act=live-temperature][data-value="2200"]').isDisabled(),true);
+  assert.equal(await c.locator('[data-act=live-temperature][data-value="6500"]').isDisabled(),true);
+  await c.locator('[data-act=live-temperature][data-value="4000"]').click();
+  await page.waitForFunction(()=>window.calls.length===1&&!document.querySelector('nexus-dashboard').pending);
+  assert.deepEqual(await page.evaluate(()=>window.calls[0]),['light','turn_on',{color_temp_kelvin:4000},{entity_id:'light.ct'}]);
+  if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/multi-light-'+width+'.png',fullPage:true});
+  await c.locator('[data-act=live-device][data-value="light.desk"]').click();
+  assert.equal(await c.locator('[data-act=live-temperature]').count(),0);
+  await c.getByRole('button',{name:'Room lights off',exact:true}).click();
+  await page.waitForFunction(()=>window.calls.length===2&&!document.querySelector('nexus-dashboard').pending);
+  assert.deepEqual(await page.evaluate(()=>window.calls[1]),['light','turn_off',{},{entity_id:['light.desk','light.simple','light.ct']}]);
+  await c.getByText(/1 unavailable light/).waitFor();
+  // Queue a change, switch target immediately, and make sure no old adjustment can escape.
+  await page.evaluate(()=>{
+   const card=document.querySelector('nexus-dashboard'),el=card.shadowRoot.querySelector('#live-brightness');
+   el.value='80';el.dispatchEvent(new Event('change',{bubbles:true,composed:true}));
+   card.shadowRoot.querySelector('[data-act="live-device"][data-value="light.ct"]').click();
+  });
+  await page.waitForTimeout(250);
+  assert.equal(await page.evaluate(()=>window.calls.length),2);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.deepEqual(errors,[]);
-  console.log(width+'px: direct live adjustments, coalescing, cancel, simulation, editor, offline and failure paths passed');
+  console.log(width+'px: direct live adjustments, multiple lights, room power, Kelvin presets, coalescing, cancel, simulation, editor, offline and failure paths passed');
   await page.close();
  }
  }finally{await browser.close()}

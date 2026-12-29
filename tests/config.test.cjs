@@ -49,3 +49,8 @@ test('stale edits, route changes and abandoned dialogs never write',async()=>{
  await assert.rejects(C.save(f.h,path,newer,{lights:{}},'lighting',undefined,()=>false),/No settings were saved/);
  assert.equal(f.calls.filter(m=>m.type.endsWith('/save')).length,0);
 });
+test('room mapping can save several lights without changing other rooms',async()=>{
+ const f=fixture(),snap=await C.load(f.h,path);
+ const result=await C.save(f.h,path,snap,{lights:{'Living room':['light.desk','light.lamp','light.desk']}},'room','Living room');
+ assert.deepEqual(clone(result.lights),{'Living room':['light.desk','light.lamp'],Kitchen:'light.kitchen'});
+});

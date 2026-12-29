@@ -1,3 +1,11 @@
+## v0.2.0-alpha.4 — Multiple lights and white-temperature presets
+
+- Existing room mappings support either one light ID or a list of IDs. Individual device selection and availability/state summaries.
+- Explicit room-wide on/off actions target only available configured lights, reporting skipped devices.
+- Six common Kelvin presets for native tunable-white lights; unsupported values disabled using reported limits.
+- Direct configuration and standard HA editor allow adding/removing multiple lights.
+- Includes alpha.3 direct adjustment behaviour; alpha.3 is not intended for publication.
+
 ## v0.2.0-alpha.3 — Direct lighting controls
 
 - Brightness commits on slider release (rapid changes coalesce), RGB colour on picker confirmation and effects on selection.

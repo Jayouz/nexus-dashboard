@@ -9,7 +9,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await page.goto('https://nexus.test/nexus-test/bridge');
   await page.evaluate(()=>{
    window.raw={title:'NEXUS Test',views:[{title:'Command Bridge',path:'bridge',type:'panel',cards:[{type:'custom:nexus-dashboard',lights:{Kitchen:'light.kitchen'},other:'preserve'}]}]};
-   window.writes=[];window.deviceCalls=[];window.mock={connected:true,user:{is_admin:true},states:{'light.desk':{state:'on',attributes:{friendly_name:'Desk WLED',supported_color_modes:['rgbw'],brightness:128}},'light.kitchen':{state:'off',attributes:{friendly_name:'Kitchen lamp',supported_color_modes:['onoff']}},'sensor.temp':{state:'21',attributes:{friendly_name:'Temperature',unit_of_measurement:'°C'}}},async callService(...a){window.deviceCalls.push(a)},async callWS(m){
+   window.writes=[];window.deviceCalls=[];window.mock={connected:true,user:{is_admin:true},states:{'light.desk':{state:'on',attributes:{friendly_name:'Desk WLED',supported_color_modes:['rgbw'],brightness:128}},'light.kitchen':{state:'off',attributes:{friendly_name:'Kitchen lamp',supported_color_modes:['onoff']}},'light.bedside':{state:'off',attributes:{friendly_name:'Bedside',supported_color_modes:['color_temp']}},'sensor.temp':{state:'21',attributes:{friendly_name:'Temperature',unit_of_measurement:'°C'}}},async callService(...a){window.deviceCalls.push(a)},async callWS(m){
     if(m.type==='lovelace/dashboards/list')return [{url_path:'nexus-test',mode:'storage'}];
     if(m.type==='lovelace/config')return structuredClone(window.raw);
     if(m.type==='lovelace/config/save'){window.writes.push(structuredClone(m));window.raw=structuredClone(m.config);return null}
@@ -34,9 +34,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.equal(await page.evaluate(()=>window.writes.length),0);
   await visibleRoom.click();
   await dg.locator('select[data-config-zone="Living room"]').selectOption('light.desk');
+  await dg.locator('select[data-config-zone="Living room"]').selectOption('light.bedside');
   await dg.getByRole('button',{name:'Save configuration'}).click();
   await c.getByText('Configuration saved to Home Assistant.').waitFor();
-  assert.deepEqual(await page.evaluate(()=>window.raw.views[0].cards[0].lights),{'Living room':'light.desk',Kitchen:'light.kitchen'});
+  assert.deepEqual(await page.evaluate(()=>window.raw.views[0].cards[0].lights),{'Living room':['light.desk','light.bedside'],Kitchen:'light.kitchen'});
   assert.equal(await page.evaluate(()=>window.raw.views[0].cards[0].other),'preserve');
   // monitor is separately configurable, even before an entity has been assigned.
   await c.getByRole('button',{name:'Configure entity monitor'}).click();
@@ -47,7 +48,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.deepEqual(await page.evaluate(()=>window.raw.views[0].cards[0].read_only_entities),['sensor.temp']);
   // Stale config is refused rather than overwritten.
   await visibleRoom.click();
-  await dg.locator('select[data-config-zone="Living room"]').selectOption('');
+  await dg.locator('[data-act=config-light-remove][data-value="light.desk"]').click();
   await page.evaluate(()=>window.raw.title='Updated elsewhere');
   await dg.getByRole('button',{name:'Save configuration'}).click();
   await dg.getByText(/Dashboard changed elsewhere/).waitFor();
@@ -63,7 +64,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   });
   assert.equal(await c.getByText('Demo mode',{exact:true}).count(),1);
   await c.getByRole('button',{name:'Enable live lighting'}).click();
-  assert.equal(await c.locator('[data-act=live-zone][data-value="Living room"]').innerText().then(t=>t.includes('Desk WLED')),true);
+  assert.equal(await c.locator('[data-act=live-device][data-value="light.desk"]').innerText().then(t=>t.includes('Desk WLED')),true);
   await page.evaluate(()=>{document.querySelector('nexus-dashboard').hass={...window.mock,user:{is_admin:false}}});
   assert.equal(await c.getByRole('button',{name:'Edit dashboard'}).count(),0);
   assert.deepEqual(errors,[]);

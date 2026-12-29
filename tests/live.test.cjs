@@ -42,3 +42,27 @@ test('live state reads actual brightness/effect and does not assume unavailable 
  assert.equal(L.info(hass,'light.dead').available,false);
  assert.equal(L.info(hass,'switch.test'),null);
 });
+test('multiple light mappings preserve old single strings, deduplicate and reject other domains',()=>{
+ const multi={lights:{Bedroom:['light.desk','light.simple','light.desk','switch.test'],Kitchen:'light.simple'}};
+ assert.deepEqual(json(L.mappings(multi)),{Kitchen:'light.simple',Bedroom:['light.desk','light.simple']});
+ assert.deepEqual(json(L.ids(multi,'Bedroom')),['light.desk','light.simple']);
+ assert.equal(L.request(hass,multi,'Bedroom','off',null,true,'light.dead'),null);
+ assert.deepEqual(json(L.request(hass,multi,'Bedroom','off',null,true,'light.simple')).target,{entity_id:'light.simple'});
+});
+test('room power only targets available explicitly assigned lights',()=>{
+ const multi={lights:{Bedroom:['light.desk','light.simple','light.dead','light.desk','switch.test'],Kitchen:'light.simple'}};
+ assert.deepEqual(json(L.roomRequest(hass,multi,'Bedroom','off',true)),{domain:'light',service:'turn_off',data:{},target:{entity_id:['light.desk','light.simple']},skipped:1});
+ assert.equal(L.roomRequest(hass,multi,'Bedroom','brightness',true),null);
+ assert.equal(L.roomRequest(hass,multi,'Bedroom','off',false),null);
+ assert.equal(L.roomRequest(hass,{lights:{Bedroom:'light.dead'}},'Bedroom','off',true),null);
+});
+test('white temperature requires tunable white and checks actual Kelvin bounds',()=>{
+ const h={...hass,states:{...hass.states,'light.ct':{state:'on',attributes:{supported_color_modes:['color_temp'],min_color_temp_kelvin:2700,max_color_temp_kelvin:5000,color_temp_kelvin:3000}}}};
+ const c={lights:{Bedroom:['light.ct','light.desk']}};
+ assert.equal(L.info(h,'light.ct').kelvin,3000);
+ assert.equal(L.info(h,'light.ct').temperature,true);
+ assert.deepEqual(json(L.request(h,c,'Bedroom','temperature',4000,true,'light.ct')).data,{color_temp_kelvin:4000});
+ assert.equal(L.request(h,c,'Bedroom','temperature',6500,true,'light.ct'),null);
+ assert.equal(L.request(h,c,'Bedroom','temperature',2200,true,'light.ct'),null);
+ assert.equal(L.request(h,c,'Bedroom','temperature',4000,true,'light.desk'),null);
+});
