@@ -1,0 +1,11 @@
+title: NEXUS Test
+views:
+  - title: Command Bridge
+    path: bridge
+    type: panel
+    cards:
+      - type: custom:nexus-dashboard
+        # Optional, read-only real entity IDs (replace with your actual IDs).
+        # read_only_entities:
+        #   - sensor.example_temperature
+        #   - light.example_test_light
