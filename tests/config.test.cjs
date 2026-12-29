@@ -78,3 +78,16 @@ test('layout save rejects deleting mapped rooms, overlap and malformed IDs witho
  await assert.rejects(C.save(f.h,path,snap,malformed,'layout'),/Invalid room/);
  assert.equal(f.calls.filter(m=>m.type.endsWith('/save')).length,0);
 });
+
+test('irregular outlines and marked edges survive guarded storage and light edits',async()=>{
+ const f=fixture(),snap=await C.load(f.h,path),draft=clone(snap.settings);
+ const r=draft.layout.rooms.find(r=>r.id==='Kitchen');r.points=[[0,0],[4,0],[4,2],[2,2],[2,4],[0,4]];
+ draft.layout.features=[{room:'Kitchen',kind:'door',a:[0,0],b:[2,0]}];
+ const result=await C.save(f.h,path,snap,draft,'layout');
+ assert.deepEqual(clone(result.layout.features),draft.layout.features);
+ assert.deepEqual(clone(result.layout.rooms.find(r=>r.id==='Kitchen').points),r.points);
+ assert.equal(result.lights.Kitchen,'light.kitchen');
+ const fresh=await C.load(f.h,path);
+ await C.save(f.h,path,fresh,{lights:{Kitchen:['light.kitchen','light.other']}},'room','Kitchen');
+ assert.deepEqual(f.raw().views[0].cards[0].layout.features,draft.layout.features);
+});

@@ -7,15 +7,75 @@ const NexusCore = (() => {
     rooms:roomNames.map((id,i)=>({id,name:id,level:'floor-1',x:[0,6,0,6][i],y:i<2?0:4,w:i%2?4:6,h:4}))});
   const validId=(id,legacy=false)=>typeof id==='string'&&((legacy&&roomNames.includes(id))||/^(room|floor)-[1-9][0-9]{0,5}$/.test(id));
   const validName=n=>typeof n==='string'&&n.trim().length>0&&n.length<=64;
+  // Orthogonal polygons are stored relative to their bounding rectangle.
+  const corners=r=>Array.isArray(r.points)?r.points.map(([x,y])=>[r.x+x,r.y+y]):[[r.x,r.y],[r.x+r.w,r.y],[r.x+r.w,r.y+r.h],[r.x,r.y+r.h]];
+  const edges=points=>points.map((p,i)=>[p,points[(i+1)%points.length]]);
+  const same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
+  const axis=(a,b)=>a[0]===b[0]?0:a[1]===b[1]?1:-1;
+  function segment(a,b){const k=axis(a,b);if(k<0||same(a,b))throw Error('Segments must be horizontal or vertical and non-zero.');return {k,c:a[k],lo:Math.min(a[1-k],b[1-k]),hi:Math.max(a[1-k],b[1-k])};}
+  const intersects=(a,b)=>a.k===b.k?a.c===b.c&&a.lo<=b.hi&&b.lo<=a.hi:a.c>=b.lo&&a.c<=b.hi&&b.c>=a.lo&&b.c<=a.hi;
+  function polygon(points,w,h){
+    if(!Array.isArray(points)||points.length<4||points.length>32||points.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isInteger)||p[0]<0||p[1]<0||p[0]>w||p[1]>h))throw Error('Room outline requires 4–32 grid corners.');
+    if(Math.min(...points.map(p=>p[0]))!==0||Math.min(...points.map(p=>p[1]))!==0||Math.max(...points.map(p=>p[0]))!==w||Math.max(...points.map(p=>p[1]))!==h)throw Error('Outline must match its room bounds.');
+    const segs=edges(points).map(([a,b])=>segment(a,b));
+    for(let i=0;i<segs.length;i++)for(let j=i+1;j<segs.length;j++){
+      const adjacent=j===i+1||(i===0&&j===segs.length-1);
+      if(adjacent&&segs[i].k===segs[j].k)throw Error('Outline corners must turn at right angles.');
+      if(!adjacent&&intersects(segs[i],segs[j]))throw Error('Room outline crosses or touches itself.');
+    }
+    return points.map(p=>[...p]);
+  }
+  function shapeFromPoints(points){
+    if(!Array.isArray(points)||!points.length||points.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isInteger)))throw Error('Choose valid corners.');
+    const x=Math.min(...points.map(p=>p[0])),y=Math.min(...points.map(p=>p[1])),w=Math.max(...points.map(p=>p[0]))-x,h=Math.max(...points.map(p=>p[1]))-y;
+    return {x,y,w,h,points:polygon(points.map(p=>[p[0]-x,p[1]-y]),w,h)};
+  }
+  function contains(points,x,y){let inside=false;for(const [a,b] of edges(points))if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])inside=!inside;return inside;}
+  function parts(r){
+    if(!r.points)return [r];
+    const p=corners(r),ys=[...new Set(p.map(v=>v[1]))].sort((a,b)=>a-b),out=[];
+    for(let i=0;i<ys.length-1;i++){const y=ys[i],h=ys[i+1]-y,m=y+h/2;
+      const xs=edges(p).filter(([a,b])=>a[0]===b[0]&&m>Math.min(a[1],b[1])&&m<Math.max(a[1],b[1])).map(([a])=>a[0]).sort((a,b)=>a-b);
+      for(let j=0;j<xs.length;j+=2)out.push({x:xs[j],y,w:xs[j+1]-xs[j],h});
+    }return out;
+  }
+  const rectOverlap=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
+  const featureSegment=(f,r)=>segment([r.x+f.a[0],r.y+f.a[1]],[r.x+f.b[0],r.y+f.b[1]]);
+  const covers=(s,t)=>s.k===t.k&&s.c===t.c&&s.lo<=t.lo&&s.hi>=t.hi;
+  function featureFromLine(rooms,level,a,b,kind){
+    const t=segment(a,b),r=rooms.find(r=>r.level===level&&edges(corners(r)).some(([p,q])=>covers(segment(p,q),t)));
+    if(!r)throw Error('Draw the opening along an existing room edge.');
+    return {room:r.id,kind,a:[a[0]-r.x,a[1]-r.y],b:[b[0]-r.x,b[1]-r.y]};
+  }
+  function wallSegments(rooms,features=[]){
+    const marks=features.map(f=>({f,r:rooms.find(r=>r.id===f.room)})).filter(x=>x.r).map(({f,r})=>({...featureSegment(f,r),kind:f.kind}));
+    const lines=rooms.flatMap(r=>edges(corners(r)).map(([a,b])=>segment(a,b))),groups=new Map(),out=[];
+    for(const s of [...lines,...marks]){const key=s.k+':'+s.c;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(s);}
+    for(const segs of groups.values()){const {k,c}=segs[0],ends=[...new Set(segs.flatMap(s=>[s.lo,s.hi]))].sort((a,b)=>a-b);
+      for(let i=0;i<ends.length-1;i++){const lo=ends[i],hi=ends[i+1],cover=segs.filter(s=>s.lo<=lo&&s.hi>=hi);if(!cover.some(s=>!s.kind))continue;const kind=cover.find(s=>s.kind)?.kind??'wall';out.push({a:k===0?[c,lo]:[lo,c],b:k===0?[c,hi]:[hi,c],kind});}
+    }return out;
+  }
   function layout(config){
     const l=config?.layout;if(l===undefined)return defaultLayout();
     if(!l||l.version!==1||!Array.isArray(l.levels)||!Array.isArray(l.rooms)||l.levels.length<1||l.levels.length>16||l.rooms.length<1||l.rooms.length>64)throw Error('Invalid layout: use 1–16 levels and 1–64 rooms.');
     const levels=l.levels.map(v=>{if(!v||!validId(v.id)||!validName(v.name)||!['floor','building'].includes(v.kind))throw Error('Invalid level.');return {id:v.id,name:v.name.trim(),kind:v.kind};});
     const levelIds=new Set(levels.map(v=>v.id));if(levelIds.size!==levels.length)throw Error('Duplicate level ID.');
-    const rooms=l.rooms.map(r=>{if(!r||!validId(r.id,true)||!validName(r.name)||!levelIds.has(r.level)||![r.x,r.y,r.w,r.h].every(Number.isInteger)||r.x<0||r.y<0||r.w<1||r.h<1||r.x+r.w>1000||r.y+r.h>1000)throw Error('Invalid room name, level or grid coordinates.');return {id:r.id,name:r.name.trim(),level:r.level,x:r.x,y:r.y,w:r.w,h:r.h};});
+    const rooms=l.rooms.map(r=>{if(!r||!validId(r.id,true)||!validName(r.name)||!levelIds.has(r.level)||![r.x,r.y,r.w,r.h].every(Number.isInteger)||r.x<0||r.y<0||r.w<1||r.h<1||r.x+r.w>1000||r.y+r.h>1000)throw Error('Invalid room name, level or grid coordinates.');const room={id:r.id,name:r.name.trim(),level:r.level,x:r.x,y:r.y,w:r.w,h:r.h};if(r.points!==undefined)room.points=polygon(r.points,r.w,r.h);return room;});
     if(new Set(rooms.map(r=>r.id)).size!==rooms.length)throw Error('Duplicate room ID.');
-    for(let i=0;i<rooms.length;i++)for(let j=i+1;j<rooms.length;j++){const a=rooms[i],b=rooms[j];if(a.level===b.level&&a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h)throw Error('Rooms overlap: '+a.name+' and '+b.name+'.');}
-    return {version:1,levels,rooms};
+    const pieces=rooms.map(parts);
+    for(let i=0;i<rooms.length;i++)for(let j=i+1;j<rooms.length;j++){const a=rooms[i],b=rooms[j];if(a.level===b.level&&rectOverlap(a,b)&&pieces[i].some(p=>pieces[j].some(q=>rectOverlap(p,q))))throw Error('Rooms overlap: '+a.name+' and '+b.name+'.');}
+    const result={version:1,levels,rooms};
+    if(l.features!==undefined){
+      if(!Array.isArray(l.features)||l.features.length>256)throw Error('At most 256 openings and dividers are supported.');
+      const marks=[];
+      result.features=l.features.map(f=>{
+        const r=rooms.find(r=>r.id===f?.room);
+        if(!r||!['door','divider'].includes(f.kind)||![f.a,f.b].every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isInteger)))throw Error('Invalid doorway or divider.');
+        const s=featureSegment(f,r);if(!edges(corners(r)).some(([a,b])=>covers(segment(a,b),s)))throw Error('Doorway or divider no longer fits its room edge.');
+        if(marks.some(m=>m.level===r.level&&m.k===s.k&&m.c===s.c&&m.lo<s.hi&&s.lo<m.hi))throw Error('Doorways and dividers cannot overlap.');
+        marks.push({...s,level:r.level});return {room:r.id,kind:f.kind,a:[...f.a],b:[...f.b]};
+      });
+    }return result;
   }
   const zones=config=>layout(config).rooms.map(r=>r.id);
   const nextId=(items,prefix)=>{let n=1;while(items.some(r=>r.id===prefix+'-'+n))n++;return prefix+'-'+n;};
@@ -78,6 +138,6 @@ const NexusCore = (() => {
     if(!v||['unavailable','unknown'].includes(v.state)) return null;
     return {value:String(v.state), unit:String(v.attributes?.unit_of_measurement??''),name:String(v.attributes?.friendly_name??id)};
   }
-  return {layout,defaultLayout,zones,nextId,addRoom,syncRooms,initialState,metrics,editRoom,setTarget,scene,command,readEntity,palette,roomNames,effects,clamp};
+  return {layout,corners,edges,contains,parts,shapeFromPoints,featureFromLine,wallSegments,defaultLayout,zones,nextId,addRoom,syncRooms,initialState,metrics,editRoom,setTarget,scene,command,readEntity,palette,roomNames,effects,clamp};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=NexusCore;

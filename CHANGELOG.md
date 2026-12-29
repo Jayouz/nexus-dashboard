@@ -1,3 +1,11 @@
+## v0.2.0-alpha.6 — Graphical layout editor (unpublished)
+
+- Snap-to-grid pointer drawing, moving, rectangular resizing and orthogonal room outlines; redraw a selected room without changing its ID.
+- Doorway and open-divider markers along room edges, rendered in both 2D and 3D, with validation and room-relative positioning.
+- Local-only reference image tracing; no image data is saved to Home Assistant or sent to GitHub.
+- Geometry validation rejects self-intersection, overlapping rooms, invalid marks and stale configuration saves; existing light mappings remain intact.
+- Mobile-friendly graphical controls with numeric editing as a fallback. Exploded floors, stairs, device placement and live map visualisation remain future work.
+
 ## v0.2.0-alpha.5 — Configurable habitat foundation (unpublished)
 
 - Dedicated dashboard layout editor: create, rename and remove floors, detached buildings and rectangular rooms; move rooms between levels and set grid coordinates.

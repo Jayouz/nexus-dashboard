@@ -21,3 +21,26 @@ test('layout validation and simulation sync preserve state, add and remove rooms
  const bad=C.defaultLayout();bad.rooms[0].level='unknown';assert.throws(()=>C.layout({layout:bad}),/Invalid room/);
  assert.throws(()=>C.layout({layout:{...l,version:2}}),/Invalid layout/);
 });
+
+test('orthogonal polygons accept a room in a concave notch but reject actual overlap',()=>{
+ const shape=C.shapeFromPoints([[0,0],[6,0],[6,3],[3,3],[3,6],[0,6]]);
+ const l={version:1,levels:[{id:'floor-1',name:'Floor',kind:'floor'}],rooms:[{id:'room-1',name:'L room',level:'floor-1',...shape},{id:'room-2',name:'Notch',level:'floor-1',x:3,y:3,w:3,h:3}]};
+ assert.equal(C.layout({layout:l}).rooms.length,2);
+ assert.equal(C.contains(C.corners(l.rooms[0]),4,4),false);
+ assert.equal(C.parts(l.rooms[0]).reduce((sum,p)=>sum+p.w*p.h,0),27);
+ l.rooms[1].x=2;assert.throws(()=>C.layout({layout:l}),/overlap/);
+ assert.throws(()=>C.shapeFromPoints([[0,0],[5,0],[3,3],[0,3]]),/horizontal or vertical/);
+ assert.throws(()=>C.shapeFromPoints([[0,0],[5,0],[5,4],[2,4],[2,1],[4,1],[4,5],[0,5]]),/crosses or touches/);
+});
+test('wall openings follow their room, split walls and reject invalid or overlapping marks',()=>{
+ const l=C.defaultLayout(),r=l.rooms[0];
+ const door=C.featureFromLine(l.rooms,'floor-1',[1,0],[3,0],'door');
+ const divider=C.featureFromLine(l.rooms,'floor-1',[6,1],[6,3],'divider');l.features=[door,divider];
+ const result=C.layout({layout:l}),segments=C.wallSegments(result.rooms,result.features);
+ assert.ok(segments.some(e=>e.kind==='door'&&e.a[0]===1&&e.b[0]===3));
+ assert.equal(segments.filter(e=>e.kind==='divider').length,1);
+ assert.throws(()=>C.featureFromLine(l.rooms,'floor-1',[1,1],[3,1],'door'),/existing room edge/);
+ l.features.push({...door});assert.throws(()=>C.layout({layout:l}),/cannot overlap/);l.features.pop();
+ r.x=10;const moved=C.layout({layout:l});assert.ok(C.wallSegments(moved.rooms,moved.features).some(e=>e.kind==='door'&&e.a[0]===11));
+ r.w=2;assert.throws(()=>C.layout({layout:l}),/no longer fits/);
+});

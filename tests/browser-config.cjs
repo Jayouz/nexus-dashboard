@@ -69,10 +69,41 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await dg.locator('[data-layout-id="floor-3"][data-layout-key="kind"]').selectOption('building');
   await dg.locator('[data-act=layout-add-room][data-value="floor-3"]').click();
   await dg.locator('[data-layout-id="room-2"][data-layout-key="name"]').fill('Hobby room');
+  // Graphical editor: actual pointer interactions on the responsive canvas.
+  await dg.locator('[data-graph=level]').selectOption('floor-2');
+  const canvas=dg.locator('.graph-canvas');
+  async function graphPoint(x,y){
+   await canvas.scrollIntoViewIfNeeded();
+   await page.waitForFunction(()=>document.querySelector('nexus-dashboard').shadowRoot.querySelector('.graph-canvas')?._grid);
+   return canvas.evaluate((el,[x,y])=>{const b=el.getBoundingClientRect(),g=el._grid;return {x:b.left+g.ox+x*g.scale,y:b.top+g.oy+y*g.scale}},[x,y]);
+  }
+  async function tap(x,y){const p=await graphPoint(x,y);await page.mouse.click(p.x,p.y);}
+  async function drag(x,y,X,Y){const p=await graphPoint(x,y),q=await graphPoint(X,Y);await page.mouse.move(p.x,p.y);await page.mouse.down();await page.mouse.move(q.x,q.y,{steps:5});await page.mouse.up();}
+  const tool=v=>dg.locator('[data-act=layout-graph-tool][data-value="'+v+'"]').click();
+  await tool('outline');
+  for(const [x,y] of [[5,1],[11,1],[11,4],[8,4],[8,7],[5,7]])await tap(x,y);
+  await dg.getByRole('button',{name:'Finish outline'}).click();
+  await dg.locator('[data-layout-id="room-3"][data-layout-key="name"]').fill('L room');
+  await tool('rect');await drag(8,4,11,7);
+  await tool('move');await drag(9,5,13,5);
+  await tool('resize');await drag(15,7,16,8);
+  await tool('door');await drag(6,1,8,1);
+  await tool('divider');await drag(5,2,5,4);
+  const image=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=32;c.height=24;c.getContext('2d').fillRect(0,0,8,8);return c.toDataURL().split(',')[1]});
+  await dg.locator('[data-graph=image]').setInputFiles({name:'fictional.png',mimeType:'image/png',buffer:Buffer.from(image,'base64')});
+  await dg.getByText('Trace image loaded locally.').waitFor();
+  assert.equal(await page.evaluate(()=>window.writes.length),2);
+  if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/graphical-editor-'+width+'.png'});
   await dg.getByRole('button',{name:'Save configuration'}).click();
   await dg.waitFor({state:'hidden'});
   await c.getByText('Configuration saved to Home Assistant.').waitFor();
   assert.equal(await page.evaluate(()=>window.raw.views[0].cards[0].layout.levels.length),3);
+  const saved=await page.evaluate(()=>window.raw.views[0].cards[0].layout);
+  assert.equal(saved.rooms.find(r=>r.id==='room-3').points.length,6);
+  assert.deepEqual(saved.rooms.find(r=>r.id==='room-4'),{id:'room-4',name:'New room',level:'floor-2',x:12,y:4,w:4,h:4});
+  assert.equal(saved.features.length,2);
+  assert.ok(!JSON.stringify(saved).includes('fictional.png')&&!JSON.stringify(saved).includes('data:image'));
+
   assert.equal(await page.evaluate(()=>window.raw.views[0].cards[0].lights.Kitchen),'light.kitchen');
   // Filter the floor plan and toggle the projection on both screen sizes.
   await c.locator('.nav [data-act=page][data-value=habitat]').click();
