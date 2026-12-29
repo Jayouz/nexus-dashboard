@@ -1,0 +1,50 @@
+/* Direct editor for a dedicated, storage-mode NEXUS dashboard.
+   Read newest config before saving and refuse ambiguous layouts or stale edits. */
+const NexusConfig = (() => {
+  const entityId=id=>typeof id==='string'&&/^[a-z0-9_]+\.[a-z0-9_]+$/.test(id);
+  const monitor=c=>Array.isArray(c?.read_only_entities)?[...new Set(c.read_only_entities.filter(entityId))].slice(0,12):[];
+  const route=pathname=>{
+    const m=String(pathname??'').match(/^\/([a-z0-9_-]+)(?:\/([a-z0-9_-]+))?\/?$/);
+    return m&&m[1].includes('-')?{dashboard:m[1],view:m[2]??''}:null;
+  };
+  const allowed=(h,path)=>!!(h?.user?.is_admin===true&&h.connected!==false&&typeof h.callWS==='function'&&route(path));
+  const normalize=c=>({lights:NexusLive.mappings(c),read_only_entities:monitor(c)});
+  function cardIn(raw,at){
+    const v=raw?.views?.[0],c=v?.cards?.[0];
+    if(!Array.isArray(raw?.views)||raw.views.length!==1||v?.type!=='panel'||!Array.isArray(v.cards)||v.cards.length!==1||c?.type!=='custom:nexus-dashboard'||raw.strategy||v.strategy||
+       (at.view&&at.view!==String(v.path??'0')&&at.view!=='0'))
+      throw Error('Direct editing requires a dedicated dashboard containing one NEXUS panel. Use the standard Home Assistant card editor for other layouts.');
+    return c;
+  }
+  async function load(h,path){
+    if(!allowed(h,path))throw Error('An administrator connection to a dedicated dashboard is required.');
+    const at=route(path),dashboards=await h.callWS({type:'lovelace/dashboards/list'});
+    if(!Array.isArray(dashboards)||!dashboards.some(d=>d.url_path===at.dashboard&&d.mode==='storage'))
+      throw Error('Direct editing supports storage-mode dashboards only.');
+    const raw=await h.callWS({type:'lovelace/config',url_path:at.dashboard});
+    const card=cardIn(raw,at);
+    return {at,raw,card,settings:normalize(card)};
+  }
+  function update(raw,at,settings,kind,zone){
+    const next=JSON.parse(JSON.stringify(raw)),c=cardIn(next,at);
+    if(kind==='monitor')c.read_only_entities=monitor(settings);
+    else if(kind==='lighting')c.lights=NexusLive.mappings(settings);
+    else if(kind==='room'&&NexusLive.zones.includes(zone)){
+      c.lights={...NexusLive.mappings(c)};
+      const id=NexusLive.mappings(settings)[zone];
+      if(id)c.lights[zone]=id;else delete c.lights[zone];
+    }else throw Error('Unrecognized configuration item.');
+    return next;
+  }
+  async function save(h,path,snapshot,settings,kind,zone,stillCurrent=()=>true){
+    const fresh=await load(h,path);
+    if(fresh.at.dashboard!==snapshot.at.dashboard||fresh.at.view!==snapshot.at.view||
+       JSON.stringify(fresh.raw)!==JSON.stringify(snapshot.raw))
+      throw Error('Dashboard changed elsewhere. Close this editor, refresh, and try again.');
+    if(!stillCurrent())throw Error('The editor or connection changed. No settings were saved.');
+    const config=update(fresh.raw,fresh.at,settings,kind,zone);
+    await h.callWS({type:'lovelace/config/save',url_path:fresh.at.dashboard,config});
+    return normalize(cardIn(config,fresh.at));
+  }
+  return {route,allowed,normalize,monitor,entityId,cardIn,load,update,save};
+})();

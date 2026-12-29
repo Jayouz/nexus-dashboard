@@ -1,3 +1,9 @@
+## v0.2.0-alpha.2 — Direct dashboard configuration
+
+- In-dashboard Edit dashboard / Done toolbar and per-room, lighting, and read-only monitor cogs.
+- Configuration dialogs save to the dedicated Home Assistant storage dashboard, not local browser storage.
+- Admin-only, single-card panel guard, stale-config rejection, explicit Save/Cancel, live controls disarmed during editing.
+
 ## v0.2.0-dev — Live lighting preview
 
 - Visual mapping of four existing example rooms to explicitly selected Home Assistant light entities.

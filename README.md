@@ -2,7 +2,7 @@
 
 A sci-fi-inspired, responsive Home Assistant dashboard card with a desktop command bridge and a compact mobile interface.
 
-**Development branch v0.2.0-dev.** Simulation remains the default. A separate live lighting mode uses explicitly selected Home Assistant light entities and the signed-in user's existing connection. Only individual light on/off, supported brightness, RGB colour and advertised device effects can send actions. Other systems remain simulated. See [live lighting configuration and test instructions](docs/live-lighting.md). The screenshots below show the original simulation baseline.
+**Development branch v0.2.0-alpha.2.** Simulation remains the default. A separate live lighting mode uses explicitly selected Home Assistant light entities and the signed-in user's existing connection. Only individual light on/off, supported brightness, RGB colour and advertised device effects can send actions. Other systems remain simulated. Use the in-dashboard **Edit dashboard** button and individual configuration cogs to assign entities; saves are made to the dedicated storage dashboard. The original visual editor remains available. See [live lighting configuration and test instructions](docs/live-lighting.md). The screenshots below show the original simulation baseline.
 
 ## Desktop and mobile previews
 

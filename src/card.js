@@ -5,14 +5,14 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const nav=[['overview','⌂','Bridge'],['habitat','◇','Rooms'],['lighting','☼','Lights'],['climate','♨','Climate'],['energy','ϟ','Power'],['security','⬡','Security'],['systems','▤','Systems'],['assistant','✧','AI']];
 const titles={overview:'Command bridge',habitat:'Habitat control',lighting:'Lighting systems',climate:'Climate control',energy:'Power network',security:'Perimeter surveillance',systems:'System telemetry',assistant:'NEXUS assistant'};
 class NexusDashboard extends HTMLElement{
- constructor(){super();this.attachShadow({mode:'open'});this.s=C.initialState();this.config={};this._hass=null;this.armed=false;this.pending=false;this.liveZone=C.roomNames[0];this.liveDraft={};this.liveMessage='';this.phase=0;this._connected=false;this._click=this.click.bind(this);this._input=this.input.bind(this);this._submit=this.submit.bind(this);this._change=this.change.bind(this);}
- setConfig(c){this.armed=false;this.liveDraft={};this.config={lights:NexusLive.mappings(c),read_only_entities:Array.isArray(c?.read_only_entities)?c.read_only_entities.filter(x=>typeof x==='string').slice(0,12):[]};if(this._connected)this.render();}
- set hass(h){const wasReady=Boolean(this._hass?.states&&this._hass.connected!==false);this._hass=h;if(!this._connected)return;const ready=Boolean(h?.states&&h.connected!==false),sig=this.liveSignature();if(this.armed&&!ready){this.setMode(false);return}const changed=sig!==this.liveSignatureLast;this.liveSignatureLast=sig;if((this.armed&&changed)||(!this.armed&&wasReady!==ready&&Object.keys(this.config.lights??{}).length))this.render();else this.live();}
+ constructor(){super();this.attachShadow({mode:'open'});this.s=C.initialState();this.config={};this._hass=null;this.armed=false;this.pending=false;this.editing=false;this.configDialog=null;this.configBusy=false;this.configStatus='';this.liveZone=C.roomNames[0];this.liveDraft={};this.liveMessage='';this.phase=0;this._connected=false;this._click=this.click.bind(this);this._input=this.input.bind(this);this._submit=this.submit.bind(this);this._change=this.change.bind(this);}
+ setConfig(c){this.armed=false;this.liveDraft={};this.config=NexusConfig.normalize(c);if(!this.configBusy){this.configDialog=null;this.configStatus='';}if(this._connected)this.render();}
+ set hass(h){const wasReady=Boolean(this._hass?.states&&this._hass.connected!==false),wasEditable=this.canEdit();this._hass=h;if(!this._connected)return;const ready=Boolean(h?.states&&h.connected!==false),sig=this.liveSignature();if(this.armed&&!ready){this.setMode(false);return}if(this.editing&&!this.canEdit()&&!this.configBusy){this.editing=false;this.configDialog=null;this.render();return}const changed=sig!==this.liveSignatureLast;this.liveSignatureLast=sig;if(!this.configDialog&&((this.armed&&changed)||wasEditable!==this.canEdit()||(!this.armed&&wasReady!==ready&&Object.keys(this.config.lights??{}).length)))this.render();else this.live();}
  static getConfigElement(){return document.createElement('nexus-dashboard-editor')}
  static getStubConfig(){return {lights:{}}}
  getCardSize(){return 12}
  connectedCallback(){if(this._connected)return;this._connected=true;this.shadowRoot.addEventListener('click',this._click);this.shadowRoot.addEventListener('input',this._input);this.shadowRoot.addEventListener('change',this._change);this.shadowRoot.addEventListener('submit',this._submit);this.observer=new ResizeObserver(()=>this.draw());this.observer.observe(this);this.timer=setInterval(()=>{this.phase++;if(!matchMedia('(prefers-reduced-motion: reduce)').matches)this.paintStrip();this.clock()},100);this.render();}
- disconnectedCallback(){this._connected=false;this.armed=false;this.liveDraft={};clearInterval(this.timer);this.observer?.disconnect();this.shadowRoot.removeEventListener('click',this._click);this.shadowRoot.removeEventListener('input',this._input);this.shadowRoot.removeEventListener('change',this._change);this.shadowRoot.removeEventListener('submit',this._submit);}
+ disconnectedCallback(){this._connected=false;this.armed=false;this.editing=false;this.configDialog=null;this.liveDraft={};clearInterval(this.timer);this.observer?.disconnect();this.shadowRoot.removeEventListener('click',this._click);this.shadowRoot.removeEventListener('input',this._input);this.shadowRoot.removeEventListener('change',this._change);this.shadowRoot.removeEventListener('submit',this._submit);}
  q(s){return this.shadowRoot.querySelector(s)}
  all(s){return [...this.shadowRoot.querySelectorAll(s)]}
  btn(a,label,extra=''){return '<button class="action" data-act="'+esc(a)+'" '+extra+'>'+esc(label)+'</button>'}
@@ -20,19 +20,19 @@ class NexusDashboard extends HTMLElement{
  panel(content,cls=''){return '<section class="panel '+cls+'">'+content+'</section>'}
  bar(n){return '<div class="bar"><span style="--v:'+n+'%"></span></div>'}
  kpi(label,value,unit,note,go){return '<button class="kpi" data-act="page" data-value="'+go+'"><span>'+label+'</span><strong>'+value+'<em>'+unit+'</em></strong><span>'+note+'</span></button>'}
- rooms(){return '<div class="rooms">'+C.roomNames.map(n=>{let r=this.s.rooms[n];return '<button class="room" data-act="room" data-value="'+esc(n)+'" data-on="'+r.on+'" aria-pressed="'+(this.s.selected===n)+'"><b>'+esc(n)+'</b><span>'+r.temperature+'°C · '+(r.on?r.brightness+'%':'Off')+'</span></button>'}).join('')+'</div>'}
+ rooms(){return '<div class="rooms">'+C.roomNames.map(n=>{let r=this.s.rooms[n];return '<div class="room-wrap"><button class="room" data-act="room" data-value="'+esc(n)+'" data-on="'+r.on+'" aria-pressed="'+(this.s.selected===n)+'"><b>'+esc(n)+'</b><span>'+r.temperature+'°C · '+(r.on?r.brightness+'%':'Off')+'</span></button>'+this.gear('room',n,'Configure '+n)+'</div>'}).join('')+'</div>'}
  model(){return this.panel(this.head('Habitat digital twin','EXAMPLE FLOOR PLAN')+'<div class="model"><canvas id="model" aria-label="Isometric example floor plan"></canvas><div class="modeltools">'+this.btn('rotate','↻ Rotate')+this.btn('walls','Walls','aria-pressed="'+this.s.walls+'"')+'</div></div>'+this.rooms())}
  scenes(){return '<div class="scenes">'+['Cinema','Night','Focus','All off'].map(n=>'<button class="scene" data-act="scene" data-value="'+n+'" aria-pressed="'+(n===this.s.scene)+'">'+n+'</button>').join('')+'</div>'}
- light(){const r=this.s.rooms[this.s.selected];return this.panel(this.head('Lighting array','RGBW / WLED')+'<label class="caption" for="roomselect">Selected room</label><select id="roomselect" data-field="selected">'+C.roomNames.map(n=>'<option '+(n===this.s.selected?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select><div class="lighthead"><div><h3>'+esc(this.s.selected)+'</h3><div class="caption" id="lightstate">'+(r.on?'On · '+r.brightness+'% brightness':'Off')+'</div></div><button class="switch" data-act="toggle" role="switch" aria-label="Toggle demo light" aria-checked="'+r.on+'"></button></div><div class="strip" aria-label="LED preview">'+Array.from({length:26},()=>'<i></i>').join('')+'</div><div class="rangehead"><label for="brightness">Brightness</label><span id="brightval">'+r.brightness+'%</span></div><input id="brightness" data-field="brightness" type="range" min="1" max="100" value="'+r.brightness+'"><div class="rangehead"><span>Colour</span><span>'+r.colour+'</span></div><div class="colours">'+Object.entries(C.palette).map(([n,c])=>'<button data-act="colour" data-value="'+esc(n)+'" aria-label="'+esc(n)+'" aria-pressed="'+(r.colour===n)+'" style="--c:'+c+'"></button>').join('')+'</div><label class="caption" for="effect">Effect</label><select id="effect" data-field="effect">'+C.effects.map(n=>'<option '+(r.effect===n?'selected':'')+'>'+n+'</option>').join('')+'</select><div class="rangehead"><label for="speed">Effect speed</label><span id="speedval">'+r.speed+'%</span></div><input id="speed" data-field="speed" type="range" min="1" max="100" value="'+r.speed+'">'+this.scenes())}
+ light(){const r=this.s.rooms[this.s.selected];return this.panel(this.head('Lighting array','RGBW / WLED')+this.gear('lighting','','Configure lighting')+'<label class="caption" for="roomselect">Selected room</label><select id="roomselect" data-field="selected">'+C.roomNames.map(n=>'<option '+(n===this.s.selected?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select><div class="lighthead"><div><h3>'+esc(this.s.selected)+'</h3><div class="caption" id="lightstate">'+(r.on?'On · '+r.brightness+'% brightness':'Off')+'</div></div><button class="switch" data-act="toggle" role="switch" aria-label="Toggle demo light" aria-checked="'+r.on+'"></button></div><div class="strip" aria-label="LED preview">'+Array.from({length:26},()=>'<i></i>').join('')+'</div><div class="rangehead"><label for="brightness">Brightness</label><span id="brightval">'+r.brightness+'%</span></div><input id="brightness" data-field="brightness" type="range" min="1" max="100" value="'+r.brightness+'"><div class="rangehead"><span>Colour</span><span>'+r.colour+'</span></div><div class="colours">'+Object.entries(C.palette).map(([n,c])=>'<button data-act="colour" data-value="'+esc(n)+'" aria-label="'+esc(n)+'" aria-pressed="'+(r.colour===n)+'" style="--c:'+c+'"></button>').join('')+'</div><label class="caption" for="effect">Effect</label><select id="effect" data-field="effect">'+C.effects.map(n=>'<option '+(r.effect===n?'selected':'')+'>'+n+'</option>').join('')+'</select><div class="rangehead"><label for="speed">Effect speed</label><span id="speedval">'+r.speed+'%</span></div><input id="speed" data-field="speed" type="range" min="1" max="100" value="'+r.speed+'">'+this.scenes())}
  energy(){const m=C.metrics(this.s);return this.panel(this.head('Power network','SIMULATED')+'<div class="flow"><div class="node"><b id="gridload">'+m.grid+' W</b><span>Grid import</span></div><div class="flowline"></div><div class="node home"><b id="homeload">'+m.load+' W</b><span>Home load</span></div><div class="node"><b>300 W</b><span>Battery output</span></div><div class="flowline"></div></div><div class="row"><span>Solar generation</span><b>0 W · night</b></div><div class="rangehead"><span>Battery charge</span><span>78%</span></div>'+this.bar(78)+'<div class="row"><span>Sample energy today</span><b>8.2 kWh</b></div>')}
  security(){return this.panel(this.head('Perimeter surveillance','NOT LIVE')+'<div class="camera"><canvas id="camera" aria-label="Illustrated example camera scene"></canvas><span>'+esc(this.s.camera.toUpperCase())+' · DEMO</span></div><div class="camera-controls">'+['Front door','Driveway'].map(n=>this.btn('camera',n,'data-value="'+n+'" aria-pressed="'+(this.s.camera===n)+'"')).join('')+'</div><div class="row"><span>Doors / windows</span><b class="ok">4 closed</b></div><div class="row"><span>Demo alarm</span><b class="ok">'+(this.s.alarm?'Armed':'Disarmed')+'</b></div>'+this.btn('alarm',this.s.alarm?'Disarm demo':'Arm demo alarm'))}
  systems(){return this.panel(this.head('System telemetry','SAMPLE DATA')+[['TrueNAS','Storage used','62%',62],['Jellyfin','CPU load','14%',14],['ESP32 WLED','Wi-Fi signal','−48 dBm',87]].map(([n,l,v,b])=>'<div class="service"><div class="row"><b>'+n+'</b><span class="ok">● Online</span></div><div class="rangehead"><span>'+l+'</span><span>'+v+'</span></div>'+this.bar(b)+'</div>').join(''),'telemetry')}
  climate(){return this.panel(this.head('Thermostat','SIMULATED')+'<div class="tempdial"><div><b>'+this.s.target.toFixed(1)+'°C</b><div class="caption">Target temperature</div></div></div><div class="tempbuttons">'+this.btn('tempdown','−','aria-label="Lower temperature"')+this.btn('tempup','+','aria-label="Raise temperature"')+'</div><div class="row"><span>Current sample temperature</span><b>21.4°C</b></div>')}
  assistant(){return this.panel('<div class="head"><h2>NEXUS assistant</h2><span class="tag">TEXT SIMULATOR</span></div><div class="ai"><div class="orb"></div><form><input id="command" type="text" aria-label="Demo command" placeholder="Try: cinema mode"><button class="action" type="submit">Execute</button></form></div><div class="reply" role="status">'+esc(this.s.reply)+'</div>')}
- liveSection(){return this.config.read_only_entities?.length?this.panel(this.head('Home Assistant entity monitor','READ ONLY')+'<div id="live"></div><p class="notice">Read-only entities · independent of lighting controls.</p>'):''}
+ liveSection(){return (this.editing||this.config.read_only_entities?.length)?this.panel(this.head('Home Assistant entity monitor','READ ONLY')+this.gear('monitor','','Configure entity monitor')+'<div id="live"></div><p class="notice">Read-only entities · independent of lighting controls.</p>'):''}
  liveSignature(){return JSON.stringify([this._hass?.connected!==false, ...NexusLive.zones.map(z=>NexusLive.info(this._hass,this.config.lights?.[z]))])}
  setMode(on){
-  this.armed=Boolean(on&&!this.pending&&this._hass?.states&&this._hass.connected!==false&&Object.keys(this.config.lights??{}).length);
+  this.armed=Boolean(on&&!this.editing&&!this.pending&&this._hass?.states&&this._hass.connected!==false&&Object.keys(this.config.lights??{}).length);
   this.liveDraft={};this.liveMessage='';this.liveSignatureLast=this.liveSignature();
   if(this.armed&&!this.config.lights[this.liveZone])this.liveZone=NexusLive.zones.find(z=>this.config.lights[z]);
   this.render();
@@ -53,7 +53,7 @@ class NexusDashboard extends HTMLElement{
   '<p class="notice">Reported brightness: '+(e?.brightness==null?'—':e.brightness+'%')+' · Effect: '+esc(e?.effect??'—')+'</p><p class="notice" role="status">'+esc(this.pending?'Sending command…':this.liveMessage)+'</p></div>','live-lights');
  }
  async sendLight(action){
-  if(!this.armed||this.pending||!this._connected)return;
+  if(!this.armed||this.editing||this.pending||!this._connected)return;
   const d=this.liveDraft,e=NexusLive.info(this._hass,this.config.lights?.[this.liveZone]);
   const value=action==='brightness'?(d.brightness??Math.max(1,e?.brightness??50)):action==='color'?(d.color??'#'+(e?.rgb?.map(x=>x.toString(16).padStart(2,'0')).join('')??'ffffff')):action==='effect'?(d.effect??e?.effect):undefined;
   const r=NexusLive.request(this._hass,this.config,this.liveZone,action,value,this.armed);
@@ -65,6 +65,68 @@ class NexusDashboard extends HTMLElement{
     this.liveDraft={};
   }catch(err){this.liveMessage='Command failed: '+String(err?.message??err);}
   finally{this.pending=false;this.render();}
+ }
+
+ pagePath(){return typeof location==='undefined'?'':location.pathname}
+ canEdit(){return NexusConfig.allowed(this._hass,this.pagePath())}
+ gear(kind,zone='',label='Configure'){
+  if(!this.editing)return '';
+  return '<button type="button" class="cog" data-act="config-open" data-kind="'+esc(kind)+'" data-value="'+esc(zone)+'" aria-label="'+esc(label)+'" title="'+esc(label)+'">⚙</button>';
+ }
+ async toggleEdit(){
+  if(this.pending||this.configBusy)return;
+  if(this.editing){this.editing=false;this.configDialog=null;this.configStatus='';this.render();return}
+  if(!this.canEdit())return;
+  this.armed=false;this.liveDraft={};this.editing=true;this.configStatus='';this.render();
+ }
+ async openConfig(kind,zone){
+  if(!this.editing||this.configBusy||this.configDialog||!this.canEdit())return;
+  if(!['lighting','room','monitor'].includes(kind)||(kind==='room'&&!C.roomNames.includes(zone)))return;
+  const d={kind,zone,loading:true,error:'',snapshot:null,draft:NexusConfig.normalize(this.config)};
+  this.configDialog=d;this.render();
+  try{
+    const snapshot=await NexusConfig.load(this._hass,this.pagePath());
+    if(this.configDialog!==d||!this._connected)return;
+    if(JSON.stringify(NexusConfig.normalize(this.config))!==JSON.stringify(snapshot.settings))throw Error('Dashboard settings changed. Refresh the page before editing.');
+    d.snapshot=snapshot;d.draft=JSON.parse(JSON.stringify(snapshot.settings));
+  }catch(err){d.error=String(err?.message??err)}
+  finally{if(this.configDialog===d){d.loading=false;this.render()}}
+ }
+ closeConfig(){
+  if(this.configBusy)return;
+  const d=this.configDialog;this.configDialog=null;this.render();
+  if(d)this.all('[data-act="config-open"]').find(b=>b.dataset.kind===d.kind&&b.dataset.value===d.zone&&b.offsetParent!==null)?.focus?.({preventScroll:true});
+ }
+ lightSelect(zone,current,disabled){
+  const choices=NexusLive.choices(this._hass);
+  return '<label class="config-label">'+esc(zone)+'<select data-config-zone="'+esc(zone)+'" '+disabled+'><option value="">Not assigned</option>'+(!choices.some(x=>x.id===current)&&current?'<option selected value="'+esc(current)+'">'+esc(current)+' (not found)</option>':'')+choices.map(o=>'<option value="'+esc(o.id)+'" '+(o.id===current?'selected':'')+'>'+esc(o.name)+' · '+esc(o.id)+'</option>').join('')+'</select></label>';
+ }
+ configMarkup(){
+  const d=this.configDialog;if(!d)return '';
+  const disabled=(d.loading||!d.snapshot||this.configBusy)?'disabled':'';
+  const title=d.kind==='room'?d.zone+' configuration':d.kind==='lighting'?'Lighting configuration':'Entity monitor configuration';
+  let fields='';
+  if(d.kind==='monitor'){
+    const ids=d.draft.read_only_entities,available=Object.keys(this._hass?.states??{}).filter(NexusConfig.entityId).filter(id=>!ids.includes(id)).sort();
+    fields='<p class="notice">Choose up to 12 entities to display read-only. No device actions are enabled.</p><div class="monitor-list">'+ids.map(id=>'<div class="row"><span>'+esc(id)+'</span>'+this.btn('config-remove','Remove','data-value="'+esc(id)+'" '+disabled)+'</div>').join('')+'</div><label class="config-label">Add an entity<select id="config-monitor-picker" '+(disabled||ids.length>=12?'disabled':'')+'><option value="">Choose entity</option>'+available.map(id=>'<option value="'+esc(id)+'">'+esc(this._hass.states[id]?.attributes?.friendly_name??id)+' · '+esc(id)+'</option>').join('')+'</select></label>'+this.btn('config-add','Add entity',disabled||ids.length>=12?'disabled':'');
+  }else fields='<p class="notice">Choose the Home Assistant light associated with each room. Saving will not send a device command.</p>'+(d.kind==='room'?[d.zone]:C.roomNames).map(z=>this.lightSelect(z,d.draft.lights[z]??'',disabled)).join('');
+  return '<dialog class="config-dialog" aria-labelledby="config-title"><div class="dialog-head"><h2 id="config-title">'+esc(title)+'</h2>'+this.btn('config-cancel','×','aria-label="Close configuration" '+(this.configBusy?'disabled':''))+'</div><div class="dialog-body">'+(d.loading?'<p role="status">Loading dashboard settings…</p>':fields)+(d.error?'<p class="config-error" role="alert">'+esc(d.error)+'</p>':'')+'</div><div class="dialog-actions">'+this.btn('config-cancel','Cancel',this.configBusy?'disabled':'')+this.btn('config-save',this.configBusy?'Saving…':'Save configuration',disabled)+'</div></dialog>';
+ }
+ configInput(e){
+  const z=e.target.dataset.configZone,d=this.configDialog;if(!z||!d||this.configBusy||!C.roomNames.includes(z))return false;
+  const id=e.target.value;
+  if(!id)delete d.draft.lights[z];else if(NexusLive.choices(this._hass).some(o=>o.id===id))d.draft.lights[z]=id;
+  return true;
+ }
+ async saveConfigItem(){
+  const d=this.configDialog;if(!d?.snapshot||this.configBusy||!this.editing||!this.canEdit())return;
+  this.configBusy=true;d.error='';this.render();
+  const h=this._hass,path=this.pagePath();
+  try{
+    const result=await NexusConfig.save(h,path,d.snapshot,d.draft,d.kind,d.zone,()=>this._connected&&this.editing&&this.configDialog===d&&this.pagePath()===path&&this.canEdit());
+    this.config={...this.config,...result};this.armed=false;this.configDialog=null;this.configStatus='Configuration saved to Home Assistant.';
+  }catch(err){d.error=String(err?.message??err)}
+  finally{this.configBusy=false;this.render()}
  }
 
  render(){
@@ -79,25 +141,37 @@ class NexusDashboard extends HTMLElement{
  else if(s.page==='security')content=this.security();
  else if(s.page==='systems')content=this.systems();
  else if(s.page==='assistant')content=this.assistant();
- this.shadowRoot.innerHTML='<style>'+NEXUS_STYLE+'</style><div class="app"><header class="header"><div class="brand"><div class="logo"><b>✧</b></div><div><div class="wordmark">NEXUS</div><div class="caps">Orbital home systems</div></div></div><div><div id="clock" class="clock"></div><div class="status '+(this.armed?'live-mode':'')+'">'+(this.armed?'LIVE lighting':'Demo mode')+'</div></div></header><div class="frame '+(this.armed?'live-frame':'')+'"><nav class="nav" aria-label="Dashboard">'+nav.map(([n,i,l])=>'<button data-act="page" data-value="'+n+'" '+(n===s.page?'aria-current="page"':'')+'><span class="symbol" aria-hidden="true">'+i+'</span>'+l+'</button>').join('')+'</nav><main><div class="top"><div><div class="caps">Residential command centre</div><h1>'+(this.armed?'Live command bridge':titles[s.page])+'</h1></div><span class="caption">v0.2.0-dev</span></div>'+this.modePanel()+content+this.liveSection()+'</main></div><footer class="footer"><span>'+(this.armed?'Live lighting only · other systems remain simulated':'All device controls simulated · no service calls')+'</span><span>HA test release</span></footer></div>';
- this.clock();this.live();this.paintStrip();requestAnimationFrame(()=>this.draw());
+ this.shadowRoot.innerHTML='<style>'+NEXUS_STYLE+'</style><div class="app"><header class="header"><div class="brand"><div class="logo"><b>✧</b></div><div><div class="wordmark">NEXUS</div><div class="caps">Orbital home systems</div></div></div><div><div id="clock" class="clock"></div><div class="status '+(this.armed?'live-mode':'')+'">'+(this.armed?'LIVE lighting':this.editing?'Edit mode':'Demo mode')+'</div></div></header><div class="frame '+(this.armed?'live-frame':'')+'"><nav class="nav" aria-label="Dashboard">'+nav.map(([n,i,l])=>'<button data-act="page" data-value="'+n+'" '+(n===s.page?'aria-current="page"':'')+'><span class="symbol" aria-hidden="true">'+i+'</span>'+l+'</button>').join('')+'</nav><main><div class="top"><div><div class="caps">Residential command centre</div><h1>'+(this.armed?'Live command bridge':titles[s.page])+'</h1></div><div class="top-tools"><span class="caption">v0.2.0-alpha.2</span>'+((this.canEdit()||this.editing)?this.btn('edit-mode',this.editing?'Done':'⚙ Edit dashboard','aria-pressed="'+this.editing+'" '+(this.pending||this.configBusy?'disabled':'')):'')+'</div></div>'+this.modePanel()+content+this.liveSection()+'</main></div><footer class="footer"><span>'+(this.armed?'Live lighting only · other systems remain simulated':'All device controls simulated · no service calls')+'</span><span>HA test release</span></footer>'+this.configMarkup()+'</div>';
+ const dialog=this.q('.config-dialog');if(dialog){dialog.addEventListener('cancel',e=>{e.preventDefault();this.closeConfig()});dialog.showModal?.()}this.clock();this.live();this.paintStrip();requestAnimationFrame(()=>this.draw());
  }
  live(){const d=this.q('#live');if(!d)return;d.replaceChildren();for(const id of this.config.read_only_entities??[]){const e=C.readEntity(this._hass,id),row=document.createElement('div'),label=document.createElement('span'),val=document.createElement('b');row.className='row';val.className='liveval';label.textContent=e?.name??id;val.textContent=e?e.value+(e.unit?' '+e.unit:''):'Unavailable';row.append(label,val);d.append(row)}}
  clock(){const d=this.q('#clock');if(d)d.textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}
  modePanel(){
+  if(this.editing)return '<div class="mode-banner editing"><span>Edit mode · select a cog to configure. Real lighting controls are disabled.</span></div>'+(this.configStatus?'<p class="config-saved" role="status">'+esc(this.configStatus)+'</p>':'');
   if(this.armed)return '<div class="mode-banner active"><span>LIVE · real lights only</span>'+this.btn('mode-off','Return to simulation')+'</div>';
-  if(!Object.keys(this.config.lights??{}).length)return '<div class="mode-banner"><span>Simulation · assign lights in the card editor to enable live control.</span></div>';
+  if(!Object.keys(this.config.lights??{}).length)return '<div class="mode-banner"><span>Simulation · assign lights with Edit dashboard to enable live control.</span></div>';
   const disabled=this._hass?.states&&this._hass.connected!==false&&!this.pending?'':'disabled';
   return '<div class="mode-banner"><span>Simulation · no real device commands.</span>'+this.btn('mode-on','Enable live lighting',disabled)+'</div>';
  }
- change(e){if(e.target.dataset.liveField)this.input(e)}
+ change(e){if(this.configInput(e))return;if(e.target.dataset.liveField)this.input(e)}
  click(e){const b=e.target.closest('button[data-act]');if(!b)return;let a=b.dataset.act,v=b.dataset.value,s=this.s,r=s.rooms[s.selected];if(b.disabled)return;
+ if(a==='edit-mode')return this.toggleEdit();
+ if(a==='config-open')return this.openConfig(b.dataset.kind,v);
+ if(a==='config-cancel')return this.closeConfig();
+ if(a==='config-save')return this.saveConfigItem();
+ if(a==='config-add'||a==='config-remove'){
+  const d=this.configDialog;if(!d||d.kind!=='monitor'||this.configBusy)return;
+  if(a==='config-remove')d.draft.read_only_entities=d.draft.read_only_entities.filter(id=>id!==v);
+  else{const id=this.q('#config-monitor-picker')?.value;if(NexusConfig.entityId(id)&&Object.hasOwn(this._hass?.states??{},id)&&!d.draft.read_only_entities.includes(id)&&d.draft.read_only_entities.length<12)d.draft.read_only_entities.push(id)}
+  this.render();return;
+ }
+ if(this.configDialog)return;
  if(a==='mode-on'||a==='mode-off'){this.setMode(a==='mode-on');return}
  if(this.armed){if(a==='live-zone'&&!this.pending&&NexusLive.zones.includes(v)){this.liveZone=v;this.liveDraft={};this.liveMessage='';this.render()}else if(['live-on','live-off','live-brightness','live-color','live-effect'].includes(a))return this.sendLight(a.slice(5));return}
  if(a.startsWith('live-'))return;
  switch(a){case 'page':if(Object.hasOwn(titles,v))s.page=v;break;case 'room':if(C.roomNames.includes(v)){s.selected=v;s.page='lighting'}break;case 'toggle':C.editRoom(s,s.selected,{on:!r.on});break;case 'colour':C.editRoom(s,s.selected,{colour:v,on:true});break;case 'scene':C.scene(s,v);break;case 'tempdown':C.setTarget(s,s.target-.5);break;case 'tempup':C.setTarget(s,s.target+.5);break;case 'camera':s.camera=v==='Driveway'?'Driveway':'Front door';break;case 'alarm':s.alarm=!s.alarm;break;case 'rotate':s.angle=(s.angle+1)%4;break;case 'walls':s.walls=!s.walls;break;default:return}this.render();const newB=this.all('button[data-act]').find(x=>x.dataset.act===a&&x.dataset.value===v);newB?.focus({preventScroll:true});}
- input(e){const lf=e.target.dataset.liveField;if(lf){if(!this.armed||this.pending)return;this.liveDraft[lf]=lf==='brightness'?Number(e.target.value):e.target.value;if(lf==='brightness'&&this.q('#live-brightness-val'))this.q('#live-brightness-val').textContent=e.target.value+'%';if(lf==='effect'){const b=this.q('[data-act="live-effect"]');if(b)b.disabled=!NexusLive.info(this._hass,this.config.lights?.[this.liveZone])?.effects.includes(e.target.value)}return}if(this.armed)return;let f=e.target.dataset.field,s=this.s;if(f==='selected'){if(C.roomNames.includes(e.target.value))s.selected=e.target.value;this.render();return}if(f==='effect'){C.editRoom(s,s.selected,{effect:e.target.value,on:true});this.render();return}if(f==='brightness'||f==='speed'){const val=Number(e.target.value);C.editRoom(s,s.selected,f==='brightness'?{brightness:val,on:true}:{speed:val});const r=s.rooms[s.selected];const text=this.q(f==='brightness'?'#brightval':'#speedval');if(text)text.textContent=r[f]+'%';const st=this.q('#lightstate');if(st)st.textContent=r.on?'On · '+r.brightness+'% brightness':'Off';this.q('.switch')?.setAttribute('aria-checked',String(r.on));this.all('.scene').forEach(b=>b.setAttribute('aria-pressed','false'));const m=C.metrics(s);if(this.q('#gridload'))this.q('#gridload').textContent=m.grid+' W';if(this.q('#homeload'))this.q('#homeload').textContent=m.load+' W';const ks=this.all('.kpi strong');if(ks.length===4){ks[2].innerHTML=m.load+'<em> W</em>';ks[3].innerHTML=m.active+'<em> / 4</em>'}this.paintStrip();this.draw()}}
- submit(e){e.preventDefault();if(this.armed)return;const v=this.q('#command')?.value;if(v){this.s.reply=C.command(this.s,v);this.render();this.q('#command')?.focus({preventScroll:true})}}
+ input(e){if(this.configInput(e)||this.configDialog)return;const lf=e.target.dataset.liveField;if(lf){if(!this.armed||this.pending)return;this.liveDraft[lf]=lf==='brightness'?Number(e.target.value):e.target.value;if(lf==='brightness'&&this.q('#live-brightness-val'))this.q('#live-brightness-val').textContent=e.target.value+'%';if(lf==='effect'){const b=this.q('[data-act="live-effect"]');if(b)b.disabled=!NexusLive.info(this._hass,this.config.lights?.[this.liveZone])?.effects.includes(e.target.value)}return}if(this.armed)return;let f=e.target.dataset.field,s=this.s;if(f==='selected'){if(C.roomNames.includes(e.target.value))s.selected=e.target.value;this.render();return}if(f==='effect'){C.editRoom(s,s.selected,{effect:e.target.value,on:true});this.render();return}if(f==='brightness'||f==='speed'){const val=Number(e.target.value);C.editRoom(s,s.selected,f==='brightness'?{brightness:val,on:true}:{speed:val});const r=s.rooms[s.selected];const text=this.q(f==='brightness'?'#brightval':'#speedval');if(text)text.textContent=r[f]+'%';const st=this.q('#lightstate');if(st)st.textContent=r.on?'On · '+r.brightness+'% brightness':'Off';this.q('.switch')?.setAttribute('aria-checked',String(r.on));this.all('.scene').forEach(b=>b.setAttribute('aria-pressed','false'));const m=C.metrics(s);if(this.q('#gridload'))this.q('#gridload').textContent=m.grid+' W';if(this.q('#homeload'))this.q('#homeload').textContent=m.load+' W';const ks=this.all('.kpi strong');if(ks.length===4){ks[2].innerHTML=m.load+'<em> W</em>';ks[3].innerHTML=m.active+'<em> / 4</em>'}this.paintStrip();this.draw()}}
+ submit(e){e.preventDefault();if(this.armed||this.configDialog)return;const v=this.q('#command')?.value;if(v){this.s.reply=C.command(this.s,v);this.render();this.q('#command')?.focus({preventScroll:true})}}
  paintStrip(){const r=this.s.rooms[this.s.selected],t=this.phase*r.speed*.015;this.all('.strip i').forEach((x,i)=>{let c=C.palette[r.colour],o=r.on?Math.max(.1,r.brightness/100):.06;if(r.effect==='Aurora')c='hsl('+(175+45*Math.sin(i*.36+t*.08))+' 85% 65%)';if(r.effect==='Rainbow chase')c='hsl('+((i*15+t*6)%360)+' 90% 65%)';if(r.effect==='Pulse')o*=.4+.6*(1+Math.sin(t*.12))/2;x.style.setProperty('--led',c);x.style.opacity=o})}
  canvas(c){if(!c)return null;let b=c.getBoundingClientRect();if(!b.width||!b.height)return null;let d=Math.min(devicePixelRatio||1,2);c.width=Math.round(b.width*d);c.height=Math.round(b.height*d);let ctx=c.getContext('2d');if(!ctx)return null;ctx.scale(d,d);return [ctx,b.width,b.height];}
  draw(){this.drawModel();this.drawCamera()}

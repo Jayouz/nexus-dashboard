@@ -1,13 +1,13 @@
-# v0.2.0-dev — First live lighting test
+# v0.2.0-alpha.2 — First live lighting test
 
 This branch is experimental. The main branch still contains v0.1.0. Do not install this alongside the old JavaScript resource: the custom-element name is the same.
 
 ## Configure
 
 1. Install the development version when it is made available through Marketplace, or use the documented manual resource replacement method.
-2. Refresh the frontend, open **NEXUS Test**, edit the dashboard, and edit its NEXUS card.
-3. In the visual editor, assign a light to one of the four sample room slots. Select a low-risk test lamp first; leave other rooms unassigned. The picker lists the light entities visible to the signed-in Home Assistant user.
-4. Save the card and exit dashboard editing. NEXUS starts in simulation.
+2. Refresh the frontend and open **NEXUS Test**. It must be a storage-mode dashboard with one panel view and a single NEXUS card.
+3. As a Home Assistant administrator, use the **Edit dashboard** button inside NEXUS. Tap the cog on a room (or the Lighting array cog), select a light and press **Save configuration**. Choose **Done** when finished. Select a low-risk test lamp first; leave other rooms unassigned. The picker lists the light entities visible to the signed-in Home Assistant user. The standard card editor remains a fallback.
+4. NEXUS starts in simulation and cannot send lighting actions while its editor is open.
 5. Press **Enable live lighting**. Only the live lighting panel is visible; simulated scenes, security, heating, assistant and power controls are not available in this mode.
 6. Select your mapped room. Check the friendly name and exact entity ID before pressing Turn on or Turn off. State is read from Home Assistant.
 7. If supported by the light, choose brightness, RGB colour or a listed device effect and press Apply. These actions may turn on the light. No action is sent by choosing a room or changing an input alone.
@@ -36,3 +36,7 @@ Replace the example with a real entity ID. Remove the mapping to disable its liv
 - Errors surface in the live panel; no automatic retries.
 
 If anything is unexpected, return to simulation, remove the mapping, and reinstall the working baseline. A command already sent cannot be undone by switching modes.
+
+## Direct dashboard editing
+
+The in-dashboard edit mode is administrator-only. Room, lighting and read-only monitor cogs open scoped configuration dialogs. Save verifies the dedicated storage dashboard, refetches its configuration and refuses stale changes. The server saves the card configuration for use across devices. Avoid simultaneous configuration edits in multiple tabs. No other dashboard is written. YAML or multiple-card dashboards must use the standard card editor.
