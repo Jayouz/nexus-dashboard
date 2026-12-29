@@ -77,6 +77,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   // Filter the floor plan and toggle the projection on both screen sizes.
   await c.locator('.nav [data-act=page][data-value=habitat]').click();
   await c.getByRole('button',{name:'2D',exact:true}).click();
+  await c.locator('[data-map-level]').selectOption('all');
   assert.equal(await c.locator('[data-map-canvas]').count(),3);
   await c.locator('[data-map-level]').selectOption('floor-2');
   assert.equal(await c.locator('[data-map-canvas]').count(),1);

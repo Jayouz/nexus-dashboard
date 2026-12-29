@@ -1,6 +1,6 @@
 # Habitat layout — development preview
 
-NEXUS starts with the fictional four-room demonstration. Existing lights remain mapped using their original room IDs. The new layout appears on the Rooms tab and, on desktop, the Bridge. Switch between 2D and 3D, choose a level or All floors, and rotate or hide low walls in 3D. All floors shows separate floor/building diagrams; it does not yet draw an exploded 3D building.
+NEXUS starts with the fictional four-room demonstration. Existing lights remain mapped using their original room IDs. The new layout appears on the Rooms tab and, on desktop, the Bridge. Switch between 2D and 3D, choose a level or All floors, and rotate or hide low walls in 3D. On smaller screens the initial selection is a single level. All floors shows separate floor/building diagrams; it does not yet draw an exploded 3D building.
 
 ## Configure your own layout
 
