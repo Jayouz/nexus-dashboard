@@ -1112,7 +1112,7 @@ class NexusDashboard extends HTMLElement{
  }
  layoutAction(a,id){const d=this.configDialog;if(!d||d.kind!=='layout'||!d.snapshot||this.configBusy)return;const l=d.draft.layout;d.error='';
   if(d.confirmDelete){if(a==='layout-delete-confirm'||a==='layout-delete-cancel')this.confirmRoomDelete(d,a==='layout-delete-confirm');return}
-  try{if(a.startsWith('layout-graph-'))return this.graphAction(a,id);
+  try{if(a.startsWith('layout-graph-')||a.startsWith('layout-marker-'))return this.graphAction(a,id);
   if(a==='layout-add-level'&&l.levels.length<16){const g=this.graphState(d);if(g.outline.length||g.stairFrom)throw Error('Finish or cancel the current drawing first.');const id=C.nextId(l.levels,'floor');l.levels.push({id,name:'New floor',kind:'floor'});g.level=id;g.room='';g.tool='move';g.drag=null;g.notice='New level created. Choose its type and draw a room.';return this.graphRender()}
   else if(a==='layout-add-room')C.addRoom(l,id);
   else if(a==='layout-remove-room')return this.requestRoomDelete(d,id);

@@ -200,9 +200,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await drag(8.5,3,5.5,3.5);
   await dg.getByText(/Device moved and reassigned in draft/).waitFor();
   await dg.getByRole('button',{name:'Reposition',exact:true}).click();
+  await dg.getByRole('button',{name:'Cancel reposition',exact:true}).waitFor();
   await dg.locator('[data-graph=level]').selectOption('floor-2');await tap(2,1);
   await dg.getByText(/Device moved and reassigned in draft/).waitFor();
   await dg.getByRole('button',{name:'Reposition',exact:true}).click();
+  await dg.getByRole('button',{name:'Cancel reposition',exact:true}).waitFor();
   await dg.locator('[data-graph=level]').selectOption('floor-1');await tap(9,3);
   await dg.getByText(/Device moved and reassigned in draft/).waitFor();
   // Removal from map keeps its light assignment.

@@ -32,3 +32,17 @@ test('HA is automatically live, offline and edit periods never call services or 
  card.hass=null;assert.equal(card.isLive,true);assert.equal(card.canControl(),false);assert.match(root.innerHTML,/Home Assistant offline/);
  card.disconnectedCallback();
 });
+test('selected marker inspector buttons dispatch through layout actions',()=>{
+ const {card}=setup();
+ card.setConfig({lights:{Kitchen:'light.kitchen'}});
+ const settings=JSON.parse(JSON.stringify(card.config));
+ settings.layout.markers=[{room:'Kitchen',entity_id:'light.kitchen',x:1,y:1}];
+ card.configDialog={kind:'layout',snapshot:{},draft:settings};
+ const d=card.configDialog;card.selectMarker(d,{kind:'light',room:'Kitchen',id:'light.kitchen'});
+ card.layoutAction('layout-marker-reposition');assert.equal(d.graph.markerMove,true);
+ card.layoutAction('layout-marker-cancel-move');assert.equal(d.graph.markerMove,false);
+ card.layoutAction('layout-marker-unassign');assert.equal(d.graph.confirmMarker,true);
+ card.layoutAction('layout-marker-cancel-remove');assert.equal(d.graph.confirmMarker,false);
+ card.layoutAction('layout-marker-remove');assert.equal(d.draft.layout.markers.length,0);assert.equal(d.draft.lights.Kitchen,'light.kitchen');
+ card.disconnectedCallback();
+});
