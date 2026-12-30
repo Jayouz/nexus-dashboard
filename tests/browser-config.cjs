@@ -88,7 +88,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await dg.locator('[data-graph=level]').selectOption('floor-2');
   const canvas=dg.locator('.graph-canvas');
   async function graphPoint(x,y){
-   await canvas.scrollIntoViewIfNeeded();
+   await canvas.evaluate(el=>el.scrollIntoView({block:"center",inline:"nearest"}));
    await page.waitForFunction(()=>document.querySelector('nexus-dashboard').shadowRoot.querySelector('.graph-canvas')?._grid);
    return canvas.evaluate((el,[x,y])=>{const b=el.getBoundingClientRect(),g=el._grid;return {x:b.left+g.ox+x*g.scale,y:b.top+g.oy+y*g.scale}},[x,y]);
   }
@@ -219,7 +219,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await dg.getByRole('button',{name:'Confirm remove from room',exact:true}).click();
   await dg.getByText('Device removed from room in draft.').waitFor();
   // Move registered hardware without assigning or unassigning its individual sensors.
-  await tap(3.5,.5);await dg.getByRole('button',{name:'Reposition',exact:true}).click();
+  await tap(3.5,.5);assert.equal(await dg.locator(".selected-marker strong").innerText(),"Multi sensor");await dg.getByRole('button',{name:'Reposition',exact:true}).click();
   await tap(3.5,1.5);await dg.getByText('Device marker moved in draft.').waitFor();
   await dg.getByRole('button',{name:'Reposition',exact:true}).click();await tap(3.5,.5);
   await dg.getByText('Device marker moved in draft.').waitFor();

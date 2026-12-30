@@ -1,3 +1,11 @@
+## v0.2.0-alpha.16 — Restore live navigation (unpublished)
+
+- Restore the desktop navigation rail and all eight mobile tabs while keeping the installed dashboard always live.
+- Bridge retains the existing live plan and controls. Rooms and Lights provide dedicated views; Climate and Power filter actual mapped devices; Security and Systems show assigned read-only readings.
+- Keep the Assistant tab visible but indicate it is not configured rather than presenting simulated commands.
+- Map light shortcuts open Lights from Rooms, and device shortcuts open the appropriate controls; page changes never send a service command.
+- Include direct marker editing from alpha.15; extend responsive navigation and marker-selection regression coverage.
+
 ## v0.2.0-alpha.15 — Direct marker editing (unpublished)
 
 - Select a placed light, sensor, switch/heating or whole-device marker by tapping it in Move or Edit devices; drag to reposition with half-grid snapping.

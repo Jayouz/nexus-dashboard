@@ -46,3 +46,7 @@ The in-dashboard edit mode is administrator-only. Room, lighting and read-only m
 Each room accepts a single existing light ID or a YAML list of light IDs. Duplicate IDs are removed. Use either individual entities or a Home Assistant light group; avoid assigning a group alongside its members. Room on/off actions skip unavailable devices and report the skipped count. Brightness, colours, temperature and effects apply to the selected device only.
 
 White-temperature presets are 2200, 2700, 3000, 4000, 5000 and 6500 K, visible only if the light advertises native color_temp support. Values outside the reported range are disabled. RGB-only, fixed-white and on/off lights do not get physical temperature controls.
+
+## Live navigation
+
+The installed dashboard keeps the original eight tabs. Bridge contains the combined floor plan, lighting and assigned switch/heating controls. Rooms contains the interactive floor plan and room/layout configuration cogs. Lights opens the lighting controls. Climate and Power show assigned thermostat or switch controls and matching, reported sensor readings. Security shows assigned contact, motion and safety sensors; Systems shows assigned sensor and whole-device readings and the optional entity monitor. Assistant is not configured and does not simulate commands. Navigating does not send a device command. On narrow screens the navigation is arranged in two rows.

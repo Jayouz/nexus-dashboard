@@ -46,3 +46,18 @@ test('selected marker inspector buttons dispatch through layout actions',()=>{
  card.layoutAction('layout-marker-remove');assert.equal(d.draft.layout.markers.length,0);assert.equal(d.draft.lights.Kitchen,'light.kitchen');
  card.disconnectedCallback();
 });
+
+test('live navigation isolates actual controls and restores page selection',()=>{
+ const {card,root}=setup();let calls=0;
+ card.setConfig({type:'custom:nexus-dashboard',lights:{Kitchen:['light.a']},devices:{Kitchen:['switch.p','climate.h']},sensors:{Kitchen:['sensor.power','binary_sensor.motion']}});
+ card.hass={connected:true,states:{'light.a':{state:'on'},'switch.p':{state:'on'},'climate.h':{state:'heat'},'sensor.power':{state:'42',attributes:{device_class:'power',unit_of_measurement:'W'}},'binary_sensor.motion':{state:'on',attributes:{device_class:'motion'}}},callService(){calls++}};
+ const go=page=>{card.click({target:{closest(){return {dataset:{act:'page',value:page}}}}});assert.match(root.innerHTML,new RegExp('data-value="'+page+'" aria-current="page"'));assert.doesNotMatch(root.innerHTML,/data-act="(?:toggle|scene|alarm)"|id="command"/)};
+ go('climate');assert.equal(card.deviceId,'climate.h');assert.match(root.innerHTML,/Heating &amp; cooling/);assert.doesNotMatch(root.innerHTML,/data-act="device-power"/);
+ go('energy');assert.equal(card.deviceId,'switch.p');assert.match(root.innerHTML,/42 W/);assert.match(root.innerHTML,/Switch on/);
+ go('security');assert.match(root.innerHTML,/Detected/);assert.doesNotMatch(root.innerHTML,/42 W/);
+ go('systems');assert.match(root.innerHTML,/42 W/);
+ go('assistant');assert.match(root.innerHTML,/NOT CONFIGURED/);
+ go('habitat');card.selectMapLight('Kitchen','light.a');assert.equal(card.s.page,'lighting');
+ go('overview');assert.match(root.innerHTML,/Habitat digital twin/);assert.equal(calls,0);
+ card.disconnectedCallback();
+});

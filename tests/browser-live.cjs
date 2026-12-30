@@ -19,6 +19,25 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.equal(await c.getByRole('button',{name:'Enable live lighting'}).count(),0);
   assert.equal(await c.getByText('Perimeter surveillance').count(),0);
   assert.equal(await c.getByRole('button',{name:'Apply',exact:true}).count(),0);
+  // Navigation is usable and live on desktop and phone, without simulated controls.
+  const tabs=c.locator('.nav button');
+  assert.equal(await tabs.count(),8);
+  for(const [value,title] of [['habitat','Habitat control'],['lighting','Lighting systems'],['climate','Climate control'],['energy','Power network'],['security','Perimeter surveillance'],['systems','System telemetry'],['assistant','NEXUS assistant'],['overview','Command bridge']]){
+   const tab=c.locator('.nav button[data-value="'+value+'"]');
+   assert.ok(await tab.isVisible(),value+' tab hidden');
+   await tab.click();
+   assert.equal(await tab.getAttribute('aria-current'),'page');
+   assert.equal(await c.locator('h1').innerText(),title);
+   assert.equal(await c.locator('[data-act=toggle],[data-act=scene],[data-act=alarm],#command').count(),0);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  }
+  await c.locator('.nav button[data-value="lighting"]').click();
+  await c.getByRole('button',{name:'View floor plan'}).click();
+  assert.equal(await c.locator('.nav button[aria-current=page]').getAttribute('data-value'),'habitat');
+  await c.locator('[data-act=map-light][data-value="light.desk"]').click();
+  assert.equal(await c.locator('.nav button[aria-current=page]').getAttribute('data-value'),'lighting');
+  await c.locator('.nav button[data-value="overview"]').click();
+  assert.equal(await page.evaluate(()=>window.calls.length),0);
   // Drag preview does not send until committed; multiple committed changes coalesce.
   await c.locator('#live-brightness').evaluate(el=>{el.value='61';el.dispatchEvent(new Event('input',{bubbles:true,composed:true}))});
   await page.waitForTimeout(220);
