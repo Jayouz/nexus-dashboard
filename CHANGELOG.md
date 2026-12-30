@@ -1,3 +1,11 @@
+## v0.2.0-alpha.14 — Always-live Home Assistant dashboard (unpublished)
+
+- Remove manual lighting and switch/heating activation switches; explicitly mapped entities are immediately controllable when Home Assistant is connected.
+- Keep the real floor plan and reported states visible while editing, with device commands disabled. Connection loss shows unavailable states rather than reverting to demo data.
+- Clear pending, unsent adjustments on connection loss, editor entry, configuration changes and target selection; reconnection never sends commands automatically.
+- Standalone preview remains simulated. No automatic assignment, service call on load, or permission changes.
+- Keep configuration cogs in the same real room and lighting panels.
+
 ## v0.2.0-alpha.13 — Direct placement & whole-device inspection (unpublished)
 
 - Place existing or globally unassigned light, sensor, switch and climate entities directly in a selected room; persist assignment and geometry together in the guarded layout save.

@@ -185,7 +185,7 @@ const NexusCore = (() => {
     return 'Try “lights on”, “lights off”, “cinema mode” or “set temperature to 23”.';
   }
   function readEntity(hass,id) {
-    if(typeof id!=='string'||!hass?.states||!Object.hasOwn(hass.states,id)) return null;
+    if(typeof id!=='string'||hass?.connected===false||!hass?.states||!Object.hasOwn(hass.states,id)) return null;
     const v=hass.states[id];
     if(!v||['unavailable','unknown'].includes(v.state)) return null;
     return {value:String(v.state), unit:String(v.attributes?.unit_of_measurement??''),name:String(v.attributes?.friendly_name??id)};

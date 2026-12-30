@@ -33,11 +33,11 @@ const NexusLive = (() => {
       temperature:modes.includes('color_temp'),
       minKelvin:Number.isInteger(a.min_color_temp_kelvin)&&a.min_color_temp_kelvin>0?a.min_color_temp_kelvin:2000,
       maxKelvin:Number.isInteger(a.max_color_temp_kelvin)&&a.max_color_temp_kelvin>0?a.max_color_temp_kelvin:6535,
-      kelvin:Number.isInteger(a.color_temp_kelvin)?a.color_temp_kelvin:null,
-      brightness:Number.isFinite(a.brightness)?Math.round(Math.min(255,Math.max(0,a.brightness))*100/255):null,
-      rgb:Array.isArray(a.rgb_color)&&a.rgb_color.length===3&&a.rgb_color.every(v=>Number.isInteger(v)&&v>=0&&v<=255)?a.rgb_color:null,
+      kelvin:available&&Number.isInteger(a.color_temp_kelvin)?a.color_temp_kelvin:null,
+      brightness:available&&Number.isFinite(a.brightness)?Math.round(Math.min(255,Math.max(0,a.brightness))*100/255):null,
+      rgb:available&&Array.isArray(a.rgb_color)&&a.rgb_color.length===3&&a.rgb_color.every(v=>Number.isInteger(v)&&v>=0&&v<=255)?a.rgb_color:null,
       effects:Array.isArray(a.effect_list)?a.effect_list.filter(e=>typeof e==='string'):[],
-      effect:typeof a.effect==='string'?a.effect:null};
+      effect:available&&typeof a.effect==='string'?a.effect:null};
   }
   // Display approximation only: reported RGB takes precedence except in native white-temperature mode.
   function kelvinRGB(k){

@@ -14,9 +14,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
     card.hass=window.mock;
   });
   const c=page.locator('nexus-dashboard');
-  await c.getByRole('button',{name:'Enable live lighting'}).click();
   assert.equal(await page.evaluate(()=>window.calls.length),0);
-  assert.equal(await c.getByText('LIVE · real lights only').count(),1);
+  assert.equal(await c.getByText('Home Assistant connected',{exact:true}).count(),1);
+  assert.equal(await c.getByRole('button',{name:'Enable live lighting'}).count(),0);
   assert.equal(await c.getByText('Perimeter surveillance').count(),0);
   assert.equal(await c.getByRole('button',{name:'Apply',exact:true}).count(),0);
   // Drag preview does not send until committed; multiple committed changes coalesce.
@@ -52,17 +52,17 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await page.evaluate(()=>{
     const card=document.querySelector('nexus-dashboard'),el=card.shadowRoot.querySelector('#live-brightness');
     el.value='79';el.dispatchEvent(new Event('change',{bubbles:true,composed:true}));
-    card.shadowRoot.querySelector('[data-act="mode-off"]').click();
+    card.hass={...window.mock,connected:false};
   });
   await page.waitForTimeout(250);
   assert.equal(await page.evaluate(()=>window.calls.length),5);
-  await c.locator('.nav [data-act=page][data-value=lighting]').click();
-  await c.getByRole('switch').click();
+  await c.getByText('Home Assistant offline',{exact:true}).waitFor();
+  assert.equal(await c.getByText('Demo mode',{exact:true}).count(),0);
+  assert.equal(await c.getByRole('button',{name:'Turn on',exact:true}).isDisabled(),true);
+  await page.evaluate(()=>{document.querySelector('nexus-dashboard').hass=window.mock});
+  await c.getByText('Home Assistant connected',{exact:true}).waitFor();
+  assert.equal(await c.getByRole('button',{name:'Turn on',exact:true}).isDisabled(),false);
   assert.equal(await page.evaluate(()=>window.calls.length),5);
-  await c.getByRole('button',{name:'Enable live lighting'}).click();
-  await page.evaluate(()=>{const card=document.querySelector('nexus-dashboard');card.hass={...window.mock,connected:false}});
-  await c.getByText('Demo mode',{exact:true}).waitFor();
-  assert.equal(await c.getByRole('button',{name:'Enable live lighting'}).isDisabled(),true);
   await page.evaluate(()=>{
     const card=document.querySelector('nexus-dashboard'),ed=card.constructor.getConfigElement();
     ed.setConfig({type:'custom:nexus-dashboard',read_only_entities:['sensor.test']});
@@ -80,7 +80,6 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
     window.mock={...window.mock,connected:true,states:{...window.mock.states,'light.ct':{state:'on',attributes:{friendly_name:'Bedside tunable white',supported_color_modes:['color_temp'],min_color_temp_kelvin:2700,max_color_temp_kelvin:5000,color_temp_kelvin:3000,brightness:150}}}};
     card.hass=window.mock;
   });
-  await c.getByRole('button',{name:'Enable live lighting'}).click();
   assert.equal(await c.locator('[data-act=live-device]').count(),4);
   await c.locator('[data-act=live-device][data-value="light.ct"]').click();
   assert.equal(await c.locator('#live-color').count(),0);
@@ -106,7 +105,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.equal(await page.evaluate(()=>window.calls.length),2);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.deepEqual(errors,[]);
-  console.log(width+'px: direct live adjustments, multiple lights, room power, Kelvin presets, coalescing, cancel, simulation, editor, offline and failure paths passed');
+  console.log(width+'px: direct live adjustments, multiple lights, room power, Kelvin presets, coalescing, cancel, automatic reconnection, editor, offline and failure paths passed');
   await page.close();
  }
  }finally{await browser.close()}

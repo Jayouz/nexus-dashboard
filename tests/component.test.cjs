@@ -8,13 +8,27 @@ function setup(){
  vm.createContext(context);vm.runInContext(bundle,context);const Class=reg.get('nexus-dashboard'),card=new Class();card.setConfig({});card.connectedCallback();return {card,root};
 }
 test('bundle registers and renders every page in a mocked component environment',()=>{const {card,root}=setup();for(const page of ['overview','habitat','lighting','climate','energy','security','systems','assistant']){card.s.page=page;card.render();assert.match(root.innerHTML,/NEXUS/);assert.match(root.innerHTML,/All device controls simulated/);assert.match(root.innerHTML,new RegExp('data-value="'+page+'" aria-current="page"')); const ids=[...root.innerHTML.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);assert.equal(ids.length,new Set(ids).size,'duplicate element IDs on '+page)}card.disconnectedCallback()});
-test('read-only monitor is opt-in and no command or service API is invoked',()=>{const {card,root}=setup();assert.ok(!root.innerHTML.includes('id="live"'));card.setConfig({read_only_entities:['sensor.test']});assert.match(root.innerHTML,/READ ONLY/);let calls=0;card.hass={states:{'sensor.test':{state:'22'}},callService(){calls++}};card.click({target:{closest(){return {dataset:{act:'toggle'}}}}});assert.equal(calls,0);assert.equal(card.s.rooms['Living room'].on,false);card.disconnectedCallback()});
+test('read-only monitor is opt-in and no command or service API is invoked',()=>{const {card,root}=setup();assert.ok(!root.innerHTML.includes('id="live"'));card.setConfig({read_only_entities:['sensor.test']});assert.match(root.innerHTML,/READ ONLY/);let calls=0;card.hass={states:{'sensor.test':{state:'22'}},callService(){calls++}};card.click({target:{closest(){return {dataset:{act:'toggle'}}}}});assert.equal(calls,0);assert.equal(card.s.rooms['Living room'].on,true);assert.match(root.innerHTML,/Home Assistant connected/);assert.doesNotMatch(root.innerHTML,/Simulation ·|Enable live lighting|Return to simulation/);card.disconnectedCallback()});
 
-test('map selection never invokes service and rejects invalid, unarmed or pending selections',()=>{
+test('map selection never invokes service and rejects invalid or pending selections',()=>{
  const {card}=setup();let calls=0;card.setConfig({lights:{Kitchen:['light.a','light.b']}});card.hass={connected:true,states:{'light.a':{state:'on'},'light.b':{state:'off'}},callService(){calls++}};
- card.selectMapLight('Kitchen','light.b');assert.equal(card.armed,false);card.setMode(true);
+ assert.equal(card.isLive,true);assert.equal(card.canControl(),true);
  card.selectMapLight('Kitchen','light.b');assert.equal(card.targetId(),'light.b');assert.equal(calls,0);
  card.selectMapLight('Kitchen','light.other');assert.equal(card.targetId(),'light.b');
  card.pending=true;card.selectMapLight('Kitchen','light.a');assert.equal(card.targetId(),'light.b');assert.equal(calls,0);
+ card.disconnectedCallback();
+});
+
+test('HA is automatically live, offline and edit periods never call services or show simulation',async()=>{
+ const {card,root}=setup();let calls=0;
+ card.setConfig({type:'custom:nexus-dashboard',lights:{Kitchen:'light.a'},devices:{Kitchen:['switch.a']}});
+ assert.match(root.innerHTML,/Home Assistant offline/);assert.doesNotMatch(root.innerHTML,/All device controls simulated/);
+ const h={connected:true,states:{'light.a':{state:'on',attributes:{brightness:128}},'switch.a':{state:'off'}},callService(){calls++}};
+ card.hass=h;assert.equal(card.targetId(),'light.a');assert.equal(card.canControl(),true);assert.equal(calls,0);
+ card.editing=true;assert.equal(card.canControl(),false);await card.sendLight('off');await card.sendDevice('on');assert.equal(calls,0);
+ card.editing=false;card.hass={...h,connected:false};assert.equal(card.isLive,true);assert.equal(card.canControl(),false);await card.sendLight('off');assert.equal(calls,0);assert.match(root.innerHTML,/Home Assistant offline/);
+ card.hass=h;assert.equal(card.canControl(),true);assert.equal(calls,0);
+ await card.sendLight('off');assert.equal(calls,1);
+ card.hass=null;assert.equal(card.isLive,true);assert.equal(card.canControl(),false);assert.match(root.innerHTML,/Home Assistant offline/);
  card.disconnectedCallback();
 });

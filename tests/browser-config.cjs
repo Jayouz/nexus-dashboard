@@ -22,10 +22,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   });
   const c=page.locator('nexus-dashboard');
   assert.equal(await c.locator('.cog').count(),0);
-  await c.getByRole('button',{name:'Enable live lighting'}).click();
   await c.getByRole('button',{name:'Edit dashboard'}).click();
   assert.equal(await c.getByText('Edit mode',{exact:true}).count(),1);
-  assert.equal(await c.getByRole('button',{name:'Turn on',exact:true}).count(),0);
+  assert.equal(await c.getByRole('button',{name:'Turn on',exact:true}).isDisabled(),true);
   const visibleRoom=c.locator('.cog[data-value="Living room"]:visible');
   await visibleRoom.click();
   const dg=c.getByRole('dialog');
@@ -63,7 +62,6 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.equal(await page.evaluate(()=>window.writes.length),2);
   await dg.getByRole('button',{name:'Cancel',exact:true}).click();
   // Layout editing uses stable IDs and the same guarded storage transaction.
-  await c.locator('.nav [data-act=page][data-value=habitat]').click();
   assert.equal(await c.locator('.mode-banner [data-kind=layout]').count(),0);
   const layoutCog=c.locator('.panel > .cog[data-kind=layout]');
   assert.equal(await layoutCog.count(),1);
@@ -194,7 +192,6 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
 
   assert.deepEqual(await page.evaluate(()=>window.raw.views[0].cards[0].lights.Kitchen),['light.kitchen','light.extra']);
   // Filter the floor plan and toggle the projection on both screen sizes.
-  await c.locator('.nav [data-act=page][data-value=habitat]').click();
   await c.getByRole('button',{name:'2D',exact:true}).click();
   await c.locator('[data-map-level]').selectOption('all');
   assert.equal(await c.locator('[data-map-canvas]').count(),3);
@@ -243,7 +240,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await c.getByText('Configuration saved to Home Assistant.').waitFor();
   assert.equal(await page.evaluate(()=>window.raw.views[0].cards[0].lights['room-1']),'light.bedside');
   await c.getByRole('button',{name:'Done',exact:true}).click();
-  // Sensors remain live in demo, with no arming or service calls.
+  // Sensors and mapped controls remain live, without automatic service calls.
   await c.locator('[data-map-level]').selectOption('floor-1');
   await c.getByRole('button',{name:'2D',exact:true}).click();
   assert.equal(await c.locator('[data-map-sensor="sensor.temp"]').innerText(),'21 °C');
@@ -267,9 +264,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await stats.getByText('88 %',{exact:true}).waitFor();
   if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/whole-device-'+width+'.png'});
   await stats.getByRole('button',{name:'Close',exact:true}).click();
-  await tapStat(sensorMap,'light.desk');
-  await stats.getByText('On · 50%',{exact:true}).waitFor();
-  await stats.getByRole('button',{name:'Close',exact:true}).click();
+  await c.locator('[data-act=map-light][data-value="light.desk"]').click();
+  assert.equal(await c.locator('.live-controls .entity-id').innerText(),'light.desk');
+  assert.equal(await c.getByRole('button',{name:'Turn on',exact:true}).isDisabled(),false);
   const closed=await sensorMap.evaluate(el=>el.toDataURL());
   await page.evaluate(()=>{window.mock.states['binary_sensor.window'].state='on';window.mock.states['binary_sensor.motion'].state='on';document.querySelector('nexus-dashboard').hass={...window.mock}});
   assert.equal(await c.locator('[data-map-sensor="binary_sensor.window"]').innerText(),'Open');
@@ -285,8 +282,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await page.evaluate(()=>{
    const old=document.querySelector('nexus-dashboard'),fresh=document.createElement('nexus-dashboard');old.replaceWith(fresh);fresh.setConfig(window.raw.views[0].cards[0]);fresh.hass=window.mock;
   });
-  assert.equal(await c.getByText('Demo mode',{exact:true}).count(),1);
-  await c.getByRole('button',{name:'Enable live lighting'}).click();
+  assert.equal(await c.getByText('Home Assistant connected',{exact:true}).count(),1);
   assert.equal(await c.locator('[data-act=live-device][data-value="light.desk"]').innerText().then(t=>t.includes('Desk WLED')),true);
   await c.locator('[data-map-level]').selectOption('floor-1');
   await c.getByRole('button',{name:'2D',exact:true}).click();
@@ -330,13 +326,21 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.notEqual(await map.evaluate(el=>el.toDataURL()),before);
   assert.equal(await page.evaluate(()=>window.deviceCalls.length),0);
   if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/live-plan-'+width+'.png',fullPage:true});
-  // Existing lighting opt-in must not arm switches or heating.
+  // Both live light and mapped device controls are automatically available.
   await c.locator('[data-act=map-control][data-value="switch.plug"]').click();
   const devices=c.locator('.device-panel');
   assert.equal(await devices.getByText('12.3 W',{exact:true}).count(),1);
+  assert.equal(await devices.getByRole('button',{name:'Switch on'}).isDisabled(),false);
+  await page.evaluate(()=>{
+    const card=document.querySelector('nexus-dashboard'),el=card.shadowRoot.querySelector('#live-brightness');
+    el.value='71';el.dispatchEvent(new Event('change',{bubbles:true,composed:true}));
+    card.shadowRoot.querySelector('[data-act=edit-mode]').click();
+  });
+  await page.waitForTimeout(250);
+  assert.equal(await page.evaluate(()=>window.deviceCalls.length),0);
   assert.equal(await devices.getByRole('button',{name:'Switch on'}).isDisabled(),true);
-  await c.getByRole('button',{name:'Return to simulation'}).click();
-  await c.getByRole('button',{name:'Enable switches & heating'}).click();
+  await c.getByRole('button',{name:'Done',exact:true}).click();
+  assert.equal(await devices.getByRole('button',{name:'Switch on'}).isDisabled(),false);
   await c.locator('[data-map-level]').selectOption('floor-1');
   await c.getByRole('button',{name:'2D',exact:true}).click();
   // Tap the physical marker; selection is not an action.
@@ -365,7 +369,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await page.waitForFunction(()=>window.deviceCalls.length===3&&!document.querySelector('nexus-dashboard').pending);
   assert.deepEqual(await page.evaluate(()=>window.deviceCalls[2]),['climate','set_hvac_mode',{hvac_mode:'off'},{entity_id:'climate.heat'}]);
   await page.evaluate(()=>{document.querySelector('nexus-dashboard').hass={...window.mock,connected:false}});
-  assert.equal(await devices.getByRole('button',{name:'Enable switches & heating'}).isDisabled(),true);
+  assert.equal(await devices.getByRole('combobox',{name:'HVAC mode'}).isDisabled(),true);
+  assert.equal(await c.getByText('Home Assistant offline',{exact:true}).count(),1);
   assert.equal(await page.evaluate(()=>window.deviceCalls.length),3);
   await page.evaluate(()=>{document.querySelector('nexus-dashboard').hass={...window.mock,user:{is_admin:false}}});
   assert.equal(await c.getByRole('button',{name:'Edit dashboard'}).count(),0);
