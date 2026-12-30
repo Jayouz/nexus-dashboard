@@ -2,12 +2,26 @@
 
 A sci-fi-inspired, responsive Home Assistant dashboard card with a desktop command bridge and a compact mobile interface.
 
-**Development preview v0.1.0.** All device controls run in simulation mode. NEXUS does not send Home Assistant service calls or require separate credentials. The optional entity monitor can display explicitly selected real entity states, read-only. Camera imagery, house geometry, energy flow and homelab telemetry are examples rather than live measurements.
+**Development branch v0.2.0-alpha.13.** Simulation remains the default. A separate live lighting mode uses explicitly selected Home Assistant light entities and the signed-in user's existing connection. Rooms may contain multiple explicitly assigned light entities. Individual light power, supported brightness, RGB colour, native Kelvin presets and advertised device effects can send actions, as can room-wide on/off for available assigned lights. Brightness commits when released, colour on picker confirmation and effects on selection, without Apply buttons; rapid changes are serialized. Switches and thermostats have a separate live-control opt-in. Read-only sensors and whole-device registry readings can be viewed without enabling controls. Other systems remain simulated. Use the in-dashboard **Edit dashboard** button and individual configuration cogs to assign entities; saves are made to the dedicated storage dashboard. The original visual editor remains available. See [live lighting configuration and test instructions](docs/live-lighting.md). The screenshots below show the original simulation baseline.
+
+The [layout development preview](docs/layout.md) adds configurable rooms, floors and detached buildings, stable room IDs, graphical grid editing, right-angle room outlines, doorway/divider markers, optional local-only image tracing and 2D/3D views. Existing light mappings are preserved. Use the floor-plan panel cog in dashboard Edit mode, with new-level and delete-room controls in the graphical toolbar. Optional exploded 3D views align house floors, and stair links connect room-local landing points across floors. Deleting a room requires confirmation. Place unassigned entities directly in rooms, add whole registered devices, and tap map markers to inspect their live readings. No personal floor plan is stored in this repository.
+
+## Desktop and mobile previews
+
+Screenshots captured automatically from the standalone development build. All device values are simulated.
+
+### Desktop command bridge
+
+![NEXUS Orbital desktop dashboard](docs/images/desktop.png)
+
+### Mobile dashboard
+
+![NEXUS Orbital mobile dashboard](docs/images/mobile.png)
 
 ## Features
 
 - Responsive desktop and phone layouts
-- Rotatable isometric habitat model, room selection and RGBW/WLED effect preview
+- Configurable room and level model with 2D/3D projection, room selection and RGBW/WLED effect preview
 - Simulated climate, scenes, power network, security and system telemetry
 - Local text command simulator
 - Optional read-only entity monitor using the Home Assistant frontend
@@ -45,7 +59,7 @@ Add real entity IDs only if you want to see their current states. For example (r
           - light.example_test_light
 ```
 
-These entries show up to 12 selected states in a separate monitor. Controls elsewhere in the UI still only change demo state. Unknown and unavailable entities are shown as unavailable.
+These entries show up to 12 selected states in a separate monitor. Controls in simulation mode only change demo state; explicit live lighting mode is separate. Unknown and unavailable entities are shown as unavailable.
 
 ## Run the standalone demo
 
@@ -77,3 +91,7 @@ Remove the test dashboard, then uninstall NEXUS from the Marketplace. Remove onl
 - [Custom card developer guide](https://contributors.home-assistant.io/frontend/custom-ui/card/)
 
 NEXUS is an independent development project, not a Home Assistant official integration.
+
+## Licence
+
+NEXUS Orbital is released under the [MIT licence](LICENSE).
