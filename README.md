@@ -2,14 +2,28 @@
 
 A sci-fi-inspired, responsive Home Assistant dashboard card with a desktop command bridge and a compact mobile interface.
 
-**Development preview v0.2.0-alpha.23.** The installed dashboard uses real Home Assistant entity states and explicit controls for assigned devices. The standalone demo remains simulated. Use a dedicated test dashboard; updates may need live testing on your installation.
+**Development branch v0.2.0-alpha.23.** The installed Home Assistant dashboard uses reported live states by default; no live-mode switches are needed. The standalone demo remains simulated. Controls use explicitly selected Home Assistant entities and the signed-in user's existing connection. Rooms may contain multiple explicitly assigned light entities. Individual light power, supported brightness, RGB colour, native Kelvin presets and advertised device effects can send actions, as can room-wide on/off for available assigned lights. Brightness commits when released, colour on picker confirmation and effects on selection, without Apply buttons; rapid changes are serialized. Assigned switches and thermostats are also directly controllable. Sensors remain read-only. Whole-device markers expose verified switch and climate/humidifier controls. Editing and disconnection disable device commands without switching the layout to simulation. The original eight navigation tabs are available in live mode: Bridge, Rooms, Lights, Climate, Power, Security, Systems and AI. Climate and Power show assigned controls and matching readings; Security and Systems show real read-only sensors and devices. AI is explicitly not configured. Unsupported simulations remain exclusive to the standalone demo. Use the in-dashboard **Edit dashboard** button and individual configuration cogs to assign entities; saves are made to the dedicated storage dashboard. The original visual editor remains available. See [live lighting configuration and test instructions](docs/live-lighting.md). The screenshots below show the original simulation baseline.
+
+The [layout development preview](docs/layout.md) adds configurable rooms, floors and detached buildings, stable room IDs, graphical grid editing, right-angle room outlines, doorway/divider markers, optional local-only image tracing and 2D/3D views. Existing light mappings are preserved. Use the floor-plan panel cog in dashboard Edit mode, with new-level and delete-room controls in the graphical toolbar. Optional exploded 3D views align house floors, and stair links connect room-local landing points across floors. Deleting a room requires confirmation. Place unassigned entities directly in rooms, add whole registered devices, drag or reposition existing markers between rooms and floors, and tap map markers to inspect their live readings. Remove a marker or explicitly unassign the device from its room in the layout editor. Open a whole-device marker and use Configure sensors to hide or restore sensor readings in the device popup. Preferences are saved with the marker and do not disable Home Assistant entities. Tap a room in a placement tool to select it, then choose a device and tap to place it. Use Arrange mobile to reorder Bridge panels and navigation tabs locally. The Configure sensors dialog also offers switch visibility. Hide a switch's grouped reading and automatically discovered controls without changing its state or separately assigned controls. No personal floor plan is stored in this repository.
+
+## Desktop and mobile previews
+
+Screenshots captured automatically from the standalone development build. All device values are simulated.
+
+### Desktop command bridge
+
+![NEXUS Orbital desktop dashboard](docs/images/desktop.png)
+
+### Mobile dashboard
+
+![NEXUS Orbital mobile dashboard](docs/images/mobile.png)
 
 ## Features
 
 - Responsive desktop and phone layouts
-- Rotatable isometric habitat model, room selection and RGBW/WLED effect preview
-- Live assigned lights, switches, climate and sensor readings in Home Assistant
-- Browser-local dashboard layout preferences and shared device appearance
+- Configurable room and level model with 2D/3D projection, room selection and RGBW/WLED effect preview
+- Simulated climate, scenes, power network, security and system telemetry
+- Local text command simulator
 - Optional read-only entity monitor using the Home Assistant frontend
 
 ## Installation — Home Assistant Marketplace (2026.11+)
@@ -45,14 +59,7 @@ Add real entity IDs only if you want to see their current states. For example (r
           - light.example_test_light
 ```
 
-These entries show up to 12 selected states in a separate monitor. In Home Assistant, assigned live controls change actual devices; the monitor itself is read-only. Unknown and unavailable entities are shown as unavailable.
-
-## Personalise the dashboard
-
-- **Settings → Device names & icons**: shared display names/icons for assigned devices and sensors. Administrators can also open **Name & icon** directly from a selected light/device or floor-plan device status. Shared configuration requires a dedicated storage-mode dashboard with a single NEXUS panel.
-- **Settings → Bridge panels · desktop**: show/hide panels, set width and order. Panel visibility is shared with the mobile settings on the same browser; layout order and size are independent.
-- **Power → select a plug → Link power sensor / Change power sensor**: choose the actual power entity; no separate room sensor assignment is needed. Automatic linking is conservative; ambiguous installations can use a manual link. Energy totals in kWh are not instantaneous power.
-- **Climate**: the setpoint display follows the reported HVAC mode, not a presumed service command outcome.
+These entries show up to 12 selected states in a separate monitor. The installed dashboard displays real reported readings; the standalone preview only changes simulated state. Unknown and unavailable entities are shown as unavailable.
 
 ## Run the standalone demo
 
@@ -71,7 +78,7 @@ python3 tests/check_marketplace.py
 
 The repository includes GitHub Actions for the build, automated tests and Marketplace validation. The Marketplace validation workflow must be run in GitHub; local tests do not certify compatibility or a successful install.
 
-See [TESTING.md](TESTING.md) for acceptance tests, [CHANGELOG.md](CHANGELOG.md) for release history, [manual installation](docs/manual-install.md) for fallback, and [publishing guide](docs/publishing.md) for creating your first release. Automated browser testing uses mocked Home Assistant data; real device compatibility must be verified on your installation.
+See [TESTING.md](TESTING.md) for acceptance tests, [CHANGELOG.md](CHANGELOG.md) for release history, [manual installation](docs/manual-install.md) for fallback, and [publishing guide](docs/publishing.md) for creating your first release. Automated tests use mocked Home Assistant data; verify real-device compatibility on your installation.
 
 ## Removal
 
@@ -84,3 +91,26 @@ Remove the test dashboard, then uninstall NEXUS from the Marketplace. Remove onl
 - [Custom card developer guide](https://contributors.home-assistant.io/frontend/custom-ui/card/)
 
 NEXUS is an independent development project, not a Home Assistant official integration.
+
+## Licence
+
+NEXUS Orbital is released under the [MIT licence](LICENSE).
+
+### Alpha.20 usability changes
+
+Arrange mobile is always visible. The floor-plan cog is always available to administrators. Use Select all lights for shared supported room adjustments. Device popups expose supported climate and dehumidifier controls directly; power protection in Configure sensors or the device panel cog hides and blocks power controls throughout NEXUS without modifying Home Assistant permissions.
+
+### Alpha.21
+
+Choose the navigation bar position in Arrange mobile. Device symbols distinguish reported device and sensor types; layout placement uses a combined searchable selector. Smart plug power can be read from a uniquely associated power sensor on the same registered single-switch device. Climate and humidity controls use prominent setpoints, sliders and quick mode buttons.
+
+### Alpha.22 personalisation
+
+Settings includes navigation visibility and arrangement, independent desktop/mobile Bridge layouts, half/full desktop panel widths and floor-plan height. Shared admin device names/icons use stable Home Assistant IDs and do not modify the registry or send actions. Browser layout settings are local and do not change the shared dashboard configuration.
+
+### Alpha.23 live-test improvements
+
+- Settings puts Device names & icons first. Administrators can also use Name & icon on selected lights, device controls and floor-plan device status.
+- Show/hide Bridge panels directly in desktop settings. Visibility is shared across screen sizes in the browser.
+- On the Power tab, select a plug and choose Link power sensor or Change power sensor. The read-only link does not require a separate room sensor assignment. Power sensors reporting W, kW or mW can be recognised without a device class; energy totals in kWh are excluded.
+- Climate target controls are centred and styled by the reported HVAC mode.

@@ -502,7 +502,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.equal(await climatePopup.getByText('19.5 °C',{exact:true}).count(),1);
   assert.equal(await climatePopup.getByText('20 °C',{exact:true}).count(),1);
   assert.equal(await climatePopup.locator('[data-target-deck]').getAttribute('data-thermal-mode'),'heat');
-  assert.ok(await climatePopup.locator('[data-target-deck]').evaluate(el=>{const a=el.getBoundingClientRect(),d=el.querySelector('.setpoint-dial').getBoundingClientRect();return Math.abs((a.left+a.width/2)-(d.left+d.width/2))<2}));
+  const centring=await climatePopup.locator('[data-target-deck]').evaluate(el=>{const a=el.getBoundingClientRect(),d=el.querySelector('.setpoint-dial').getBoundingClientRect(),step=el.querySelector('.target-step').getBoundingClientRect();return {offset:(d.left+d.width/2)-(a.left+a.width/2),deckWidth:a.width,stepWidth:step.width,dialWidth:d.width,columns:getComputedStyle(el).gridTemplateColumns,stepColumns:getComputedStyle(el.querySelector('.target-step')).gridTemplateColumns}});assert.ok(Math.abs(centring.offset)<2,JSON.stringify(centring));
   await page.evaluate(()=>{window.mock.states['climate.heat'].state='cool';window.mock.states['climate.heat'].attributes.hvac_modes=['off','heat','cool','dry','fan_only'];document.querySelector('nexus-dashboard').hass={...window.mock}});
   assert.equal(await climatePopup.locator('[data-target-deck]').getAttribute('data-thermal-mode'),'cool');
   await page.evaluate(()=>{window.mock.states['climate.heat'].state='heat';document.querySelector('nexus-dashboard').hass={...window.mock}});

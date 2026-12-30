@@ -84,3 +84,6 @@
 .target-deck .target-label{color:var(--thermal);text-align:center}
 .target-deck input[type=range]{accent-color:var(--thermal);width:100%}
 .target-inactive p{margin:0;text-align:center;color:var(--muted)}
+.target-deck{grid-template-columns:minmax(0,1fr);justify-content:stretch;align-content:start}
+.target-deck .target-step{box-sizing:border-box;min-width:0;justify-self:stretch;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+.target-deck .setpoint-dial strong{color:var(--thermal)}
