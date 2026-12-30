@@ -119,7 +119,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await c.locator('[data-act=live-zone][data-value="Living room"]').click();
   await page.evaluate(()=>{window.mock={...window.mock,states:{...window.mock.states,'light.desk':{...window.mock.states['light.desk'],state:'off'}}};document.querySelector('nexus-dashboard').hass=window.mock;});
   assert.equal(await c.locator('.live-state').innerText(),'Off');
-  assert.equal(await c.locator('[data-act=live-device][data-value="light.desk"] [data-light-tile-state]').innerText(),'off');
+  assert.equal(await c.locator('[data-act=live-device][data-value="light.desk"] [data-light-tile-state]').textContent(),'off');
   assert.equal(await c.locator('[data-act=live-device][data-value="light.desk"] .map-icon svg').count(),1);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/live-'+width+'.png',fullPage:true});
