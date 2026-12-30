@@ -124,3 +124,24 @@ test('direct Bridge panel arrangement preserves the other layout and rejects uns
  card.editing=false;card.render();assert.doesNotMatch(root.innerHTML,/data-act="panel-handle"/);
  card.disconnectedCallback();
 });
+
+
+test('desktop geometry migrates half/full widths, validates spans and heights, and caps responsive columns',()=>{
+ const {card}=setup();card.clientWidth=1440;
+ const old=card.normalizePreferences({widths:{map:'full',lighting:'half'},panels:['monitor','map']});
+ assert.equal(old.desktopColumns,2);assert.equal(old.spans.map,2);assert.equal(old.spans.lighting,1);
+ assert.equal(card.setBridgeColumns(old,3),true);assert.equal(old.spans.lighting,2);
+ assert.equal(card.setBridgeColumns(old,4),true);assert.equal(old.spans.map,4);assert.equal(old.spans.lighting,2);
+ assert.equal(card.setBridgeColumns(old,2),true);assert.equal(old.spans.lighting,1);assert.equal(card.setBridgeColumns(old,4),true);
+ assert.equal(card.setBridgeSpan(old,'map',3,4),true);assert.equal(old.spans.map,3);
+ assert.equal(card.setBridgeSpan(old,'map',5,4),false);assert.equal(card.setBridgeSpan(old,'bad',1,4),false);
+ assert.equal(card.setBridgeHeight(old,'map',487),true);assert.equal(old.heights.map,480);
+ assert.equal(card.setBridgeHeight(old,'lighting',99999),true);assert.equal(old.heights.lighting,1600);
+ assert.equal(card.setBridgeHeight(old,'map',0),true);assert.equal(card.bridgeMapHeight(old),252);
+ card.clientWidth=1180;assert.equal(card.bridgeColumns(old),3);assert.equal(card.bridgeSpan(old,'map'),2);
+ card.clientWidth=950;assert.equal(card.bridgeColumns(old),2);assert.equal(card.bridgeSpan(old,'map'),2);
+ card.clientWidth=390;assert.equal(card.bridgeColumns(old),1);assert.equal(card.bridgeSpan(old,'map'),1);assert.equal(old.spans.map,3);
+ const malformed=card.normalizePreferences({desktopColumns:99,spans:{map:-1,lighting:999},heights:{map:999999,devices:'bad'}});
+ assert.equal(malformed.desktopColumns,2);assert.equal(malformed.spans.map,1);assert.equal(malformed.spans.lighting,1);assert.equal(malformed.heights.map,960);assert.equal(malformed.heights.devices,0);
+ card.disconnectedCallback();
+});

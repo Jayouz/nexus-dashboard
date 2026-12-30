@@ -1,4 +1,11 @@
-## v0.2.0-alpha.23 — Live-test usability fixes (unpublished)
+## v0.2.0-alpha.24 — Resizable Bridge grid (unpublished)
+
+- Choose a two-, three- or four-column desktop grid; narrower dashboards automatically cap the visible column count.
+- Resize panels directly via mouse or keyboard, with live snapped width and height previews. Height expands the floor-plan canvas or sets a non-clipping minimum for other panels.
+- Keep separate desktop and mobile order, retain old half/full settings, and restore the previous geometry with Undo.
+- Resize changes are browser-local; no Home Assistant configuration writes or service calls.
+
+## v0.2.0-alpha.23 — Live-test usability fixes
 
 - Put shared device name and icon configuration first in Settings; add direct shortcuts on light and device controls and floor-plan device status.
 - Add visibility buttons alongside desktop panel ordering and sizing. Visibility remains shared across screen sizes within the browser.

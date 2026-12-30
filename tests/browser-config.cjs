@@ -64,6 +64,47 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.equal(await page.evaluate(()=>window.writes.length+window.deviceCalls.length),0);
   }
 
+  // Desktop geometry: real resize with live snap preview, no writes until release, responsive column fallback, undo.
+  {
+   const grid=c.locator('.bridge-panels'),resize=c.getByRole('button',{name:'Resize Floor plan',exact:true}),mapPanel=c.locator('[data-bridge-panel=map]');
+   if(width===1440){
+    const before=await page.evaluate(()=>JSON.parse(JSON.stringify(document.querySelector('nexus-dashboard').mobileOrder)));
+    await c.getByRole('button',{name:'3 columns',exact:true}).click();
+    assert.equal(await grid.getAttribute('data-grid-columns'),'3');
+    assert.equal(await mapPanel.getAttribute('data-panel-span'),'2');
+    await resize.scrollIntoViewIfNeeded();const r=await resize.boundingBox(),g=await grid.boundingBox();
+    const x=r.x+r.width/2,y=r.y+r.height/2,toX=x-g.width/3*.75,toY=y+80;
+    assert.ok(toX>0&&toY<height,JSON.stringify({x,y,toX,toY,g}));
+    await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(toX,toY,{steps:8});
+    assert.equal(await mapPanel.getAttribute('data-panel-span'),'1');
+    assert.equal(await mapPanel.getAttribute('data-resizing'),'true');
+    assert.equal(await page.evaluate(()=>document.querySelector('nexus-dashboard').mobileOrder.spans.map),2);
+    await page.mouse.up();
+    const after=await page.evaluate(()=>JSON.parse(JSON.stringify(document.querySelector('nexus-dashboard').mobileOrder)));
+    assert.equal(after.spans.map,1);assert.ok(after.heights.map>252);assert.deepEqual(after.panels,before.panels);
+    assert.equal(await mapPanel.evaluate(el=>getComputedStyle(el).gridColumn),'span 1');
+    assert.equal(await mapPanel.locator('canvas:not([data-map-stack])').first().evaluate(el=>getComputedStyle(el).height),after.heights.map+'px');
+    await page.evaluate(()=>{const card=document.querySelector('nexus-dashboard');card.loadMobileOrder();card.render()});
+    assert.equal(await grid.getAttribute('data-grid-columns'),'3');
+    assert.equal(await mapPanel.getAttribute('data-panel-span'),'1');
+    await c.getByRole('button',{name:'Undo last move'}).click();assert.equal(await mapPanel.getAttribute('data-panel-span'),'2');
+    await resize.press('ArrowLeft');assert.equal(await mapPanel.getAttribute('data-panel-span'),'1');
+    await c.getByRole('button',{name:'Undo last move'}).click();
+    await c.getByRole('button',{name:'4 columns',exact:true}).click();assert.equal(await grid.getAttribute('data-grid-columns'),'4');
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    await page.setViewportSize({width:1050,height});await page.waitForFunction(()=>document.querySelector('nexus-dashboard').shadowRoot.querySelector('.bridge-panels').dataset.gridColumns==='2');
+    await page.setViewportSize({width:390,height:844});await page.waitForFunction(()=>document.querySelector('nexus-dashboard').shadowRoot.querySelector('.bridge-panels').dataset.gridColumns==='1');assert.equal(await resize.isVisible(),false);
+    await page.setViewportSize({width,height});await page.waitForFunction(()=>document.querySelector('nexus-dashboard').shadowRoot.querySelector('.bridge-panels').dataset.gridColumns==='4');
+    if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/bridge-resize-'+width+'.png',fullPage:true});
+    await c.getByRole('button',{name:'2 columns',exact:true}).click();
+    assert.equal(await grid.getAttribute('data-grid-columns'),'2');
+    assert.deepEqual(await page.evaluate(()=>document.querySelector('nexus-dashboard').mobileOrder.spans),before.spans);
+   }else{
+    assert.equal(await grid.getAttribute('data-grid-columns'),'1');assert.equal(await resize.isVisible(),false);
+    assert.equal(await c.getByRole('button',{name:'3 columns',exact:true}).count(),0);
+   }
+   assert.equal(await page.evaluate(()=>window.writes.length+window.deviceCalls.length),0);
+  }
   const visibleRoom=c.locator('.cog[data-value="Living room"]:visible');
   await visibleRoom.click();
   const dg=c.getByRole('dialog');

@@ -104,3 +104,22 @@
 .bridge-panels [data-drop-axis=horizontal][data-drop-side=before]::after{top:0;bottom:0;left:-7px;width:4px}
 .bridge-panels [data-drop-axis=horizontal][data-drop-side=after]::after{top:0;bottom:0;right:-7px;width:4px}
 @container(max-width:850px){.bridge-edit-actions .bridge-width{display:none}}
+
+/* Alpha 24 responsive desktop geometry: explicit grid spans and non-clipping heights. */
+.bridge-grid-choices{min-width:0}.bridge-grid-choices .controlrow{margin:4px 0}.bridge-grid-choices .action[aria-pressed=true]{border-color:var(--cyan);color:var(--cyan);background:#16434b}
+.bridge-resize-handle{display:flex;align-items:center;gap:5px;min-height:44px;padding:6px 9px;touch-action:none;cursor:nwse-resize;user-select:none;-webkit-user-select:none;background:#142f3c;color:var(--cyan);border:1px solid #477785;border-radius:6px;font:inherit;font-size:12px;white-space:nowrap}
+.bridge-resize-handle>span{font-size:19px;line-height:1}.bridge-resize-handle:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.bridge-panels [data-resizing=true]{outline:2px solid var(--cyan);outline-offset:-2px;box-shadow:0 0 12px #61e6ef35}
+.bridge-panels [data-bridge-panel]{box-sizing:border-box;overflow-wrap:anywhere}
+@container(min-width:851px){
+ .bridge-panels{grid-template-columns:repeat(var(--bridge-columns,2),minmax(0,1fr))}
+ .bridge-panels .live-lights{min-height:var(--height-lighting,0px)}
+ .bridge-panels>.device-panel{min-height:var(--height-devices,0px)}
+ .bridge-panels>.entity-monitor{min-height:var(--height-monitor,0px)}
+ .bridge-panels .model canvas:not([data-map-stack]){height:var(--desktop-map-height,252px)}
+ .bridge-panels[data-grid-columns="3"] [data-panel-span="1"] .rooms,.bridge-panels[data-grid-columns="4"] [data-panel-span="1"] .rooms{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .bridge-panels[data-grid-columns="3"] [data-panel-span="1"] .device-room-picker,.bridge-panels[data-grid-columns="4"] [data-panel-span="1"] .device-room-picker{grid-template-columns:1fr}
+ .bridge-panels [data-panel-span="1"] .controlrow,.bridge-panels [data-panel-span="1"] .map-controls,.bridge-panels [data-panel-span="1"] .lighthead{flex-wrap:wrap}
+ .bridge-panels [data-panel-span="1"] .device-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr))}
+}
+@container(max-width:850px){.bridge-resize-handle{display:none}}
