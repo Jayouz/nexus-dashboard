@@ -42,7 +42,7 @@ const NexusCore = (() => {
   const rectOverlap=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
   const featureSegment=(f,r)=>segment([r.x+f.a[0],r.y+f.a[1]],[r.x+f.b[0],r.y+f.b[1]]);
   const sensorId=id=>typeof id==='string'&&/^(sensor|binary_sensor)\.[a-z0-9_]+$/.test(id);
-  const deviceId=id=>typeof id==='string'&&/^(switch|climate)\.[a-z0-9_]+$/.test(id);
+  const deviceId=id=>typeof id==='string'&&/^(switch|climate|humidifier)\.[a-z0-9_]+$/.test(id);
   const contactId=id=>typeof id==='string'&&/^binary_sensor\.[a-z0-9_]+$/.test(id);
   const covers=(s,t)=>s.k===t.k&&s.c===t.c&&s.lo<=t.lo&&s.hi>=t.hi;
   function featureFromLine(rooms,level,a,b,kind){

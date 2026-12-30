@@ -68,7 +68,7 @@ test('hidden device sensors affect grouped popup readings, not direct inspection
  card.setConfig(config);card.hass={states:{'sensor.battery':{state:'89',attributes:{unit_of_measurement:'%'}},'binary_sensor.motion':{state:'on',attributes:{device_class:'motion'}},'switch.plug':{state:'on'}},callService(){throw Error('No command should be sent')}};
  card.hardwareRegistry=[{id:'hub',name:'Hub',entities:['sensor.battery','binary_sensor.motion','switch.plug']}];
  card.openInspection('Living room','hub','hardware');
- assert.doesNotMatch(card.inspectionContent(),/89 %|binary_sensor.motion/);assert.match(card.inspectionContent(),/switch.plug/);assert.match(card.inspectionContent(),/Open controls/);
+ assert.doesNotMatch(card.inspectionContent(),/89 %|binary_sensor.motion/);assert.match(card.inspectionContent(),/switch.plug/);assert.match(card.inspectionContent(),/Switch on/);
  card.closeInspection();card.openInspection('Living room','binary_sensor.motion','sensor');assert.match(card.inspectionContent(),/Detected/);
  assert.doesNotMatch(card.inspectionContent(),/89 %/);card.closeInspection();card.disconnectedCallback();
 });

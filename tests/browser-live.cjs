@@ -38,6 +38,20 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.equal(await c.locator('.nav button[aria-current=page]').getAttribute('data-value'),'lighting');
   await c.locator('.nav button[data-value="overview"]').click();
   assert.equal(await page.evaluate(()=>window.calls.length),0);
+  if(width===390){
+   await c.getByRole('button',{name:'Arrange mobile'}).click();
+   const arrange=c.getByRole('dialog',{name:'Arrange mobile dashboard'});
+   await arrange.getByRole('button',{name:'Move Floor plan up'}).click();
+   await arrange.getByRole('button',{name:'Move Lights up'}).click();
+   await arrange.getByRole('button',{name:'Save order'}).click();
+   const order=await c.locator('nav button[data-value="lighting"]').evaluate(el=>getComputedStyle(el).order);
+   assert.equal(order,'1');
+   assert.equal(await c.locator('.live-map-grid > .panel:first-child').evaluate(el=>getComputedStyle(el).order),'0');
+   await c.getByRole('button',{name:'Arrange mobile'}).click();
+   await arrange.getByRole('button',{name:'Reset order'}).click();
+   await arrange.getByRole('button',{name:'Save order'}).click();
+   assert.equal(await c.locator('.live-map-grid > .panel:first-child').evaluate(el=>getComputedStyle(el).order),'1');
+  }
   // Drag preview does not send until committed; multiple committed changes coalesce.
   await c.locator('#live-brightness').evaluate(el=>{el.value='61';el.dispatchEvent(new Event('input',{bubbles:true,composed:true}))});
   await page.waitForTimeout(220);
@@ -45,7 +59,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await c.locator('#live-brightness').evaluate(el=>{for(const value of ['64','65','67']){el.value=value;el.dispatchEvent(new Event('input',{bubbles:true,composed:true}));el.dispatchEvent(new Event('change',{bubbles:true,composed:true}))}});
   await page.waitForFunction(()=>window.calls.length===1&&!document.querySelector('nexus-dashboard').pending);
   assert.deepEqual(await page.evaluate(()=>window.calls[0]),['light','turn_on',{brightness_pct:67},{entity_id:'light.desk'}]);
-  await c.locator('#live-color').fill('#123456');
+  await c.locator('#live-color').evaluate(el=>{el.value='#123456';el.dispatchEvent(new Event('input',{bubbles:true,composed:true}));el.blur()});
   await page.waitForFunction(()=>window.calls.length===2&&!document.querySelector('nexus-dashboard').pending);
   assert.deepEqual(await page.evaluate(()=>window.calls[1]),['light','turn_on',{rgb_color:[18,52,86]},{entity_id:'light.desk'}]);
   await c.locator('#live-effect').selectOption('Aurora');
@@ -123,6 +137,32 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await page.waitForTimeout(250);
   assert.equal(await page.evaluate(()=>window.calls.length),2);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  // Whole devices expose verified registered controls without individually mapping each entity.
+  await page.evaluate(()=>{
+   const card=document.querySelector('nexus-dashboard'),layout=JSON.parse(JSON.stringify(card.config.layout));layout.hardware_markers=[{device_id:'hub',room:'Kitchen',x:1,y:1}];
+   const states={'switch.plug':{state:'off',attributes:{friendly_name:'Workshop plug'}},'climate.ac':{state:'cool',attributes:{friendly_name:'AC',supported_features:57,hvac_modes:['off','cool','dry'],min_temp:16,max_temp:30,target_temp_step:1,temperature:22,current_temperature:24,fan_modes:['auto','low','high'],fan_mode:'auto',swing_modes:['off','vertical'],preset_modes:['eco','normal']}},'humidifier.dry':{state:'on',attributes:{friendly_name:'Dehumidifier',device_class:'dehumidifier',supported_features:1,humidity:55,current_humidity:66,min_humidity:30,max_humidity:80,target_humidity_step:5,available_modes:['normal','boost'],mode:'normal'}}};
+   window.calls=[];card.setConfig({type:'custom:nexus-dashboard',layout});card.hass={connected:true,states,callService:async(...args)=>window.calls.push(args),callWS:async m=>m.type==='config/device_registry/list'?[{id:'hub',name:'Device hub'}]:Object.keys(states).map(entity_id=>({entity_id,device_id:'hub'}))};
+  });
+  await c.locator('[data-map-level]').selectOption('floor-1');
+  await c.locator('[data-act=map-inspect][data-value="hub"]').click();
+  const popup=c.getByRole('dialog',{name:'Device status'});
+  await popup.getByRole('button',{name:'Switch on',exact:true}).click();
+  await page.waitForFunction(()=>window.calls.length===1&&!document.querySelector('nexus-dashboard').pending);
+  assert.deepEqual(await page.evaluate(()=>window.calls[0]),['switch','turn_on',{},{entity_id:'switch.plug'}]);
+  await popup.getByRole('button',{name:'Open controls · AC'}).click();
+  assert.equal(await c.locator('h1').innerText(),'Command bridge');
+  await c.locator('.nav button[data-value="climate"]').click();
+  await c.getByRole('combobox',{name:'Fan speed'}).selectOption('high');
+  await page.waitForFunction(()=>window.calls.length===2&&!document.querySelector('nexus-dashboard').pending);
+  assert.deepEqual(await page.evaluate(()=>window.calls[1]),['climate','set_fan_mode',{fan_mode:'high'},{entity_id:'climate.ac'}]);
+  await c.getByRole('combobox',{name:'Device to control'}).selectOption('humidifier.dry');
+  await c.getByRole('button',{name:'Target humidity decrease'}).click();
+  await page.waitForFunction(()=>window.calls.length===3&&!document.querySelector('nexus-dashboard').pending);
+  assert.deepEqual(await page.evaluate(()=>window.calls[2]),['humidifier','set_humidity',{humidity:50},{entity_id:'humidifier.dry'}]);
+  assert.equal(await c.locator('.device-controls').getByText('humidifier.dry',{exact:true}).count(),0);
+  await c.locator('.device-controls').getByRole('button',{name:'Turn off',exact:true}).click();
+  await page.waitForFunction(()=>window.calls.length===4&&!document.querySelector('nexus-dashboard').pending);
+  assert.deepEqual(await page.evaluate(()=>window.calls[3]),['humidifier','turn_off',{},{entity_id:'humidifier.dry'}]);
   assert.deepEqual(errors,[]);
   console.log(width+'px: direct live adjustments, multiple lights, room power, Kelvin presets, coalescing, cancel, automatic reconnection, editor, offline and failure paths passed');
   await page.close();

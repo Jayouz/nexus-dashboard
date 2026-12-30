@@ -105,3 +105,7 @@ Moving a marker into another room transfers just the selected entity's NEXUS roo
 ### Configure readings for a whole device (alpha.17)
 
 Open a placed whole device on the floor plan and choose **Configure sensors** as a dashboard administrator. Check the sensor and binary sensor entities to show and uncheck unnecessary readings, then save configuration (or Cancel to discard). Newly registered sensors are visible by default. The dashboard stores hidden sensor IDs with each whole-device marker; moving the marker preserves the settings. The preferences affect the whole-device status popup and related grouped readings in that room, not individual sensor markers, assignments, controls, registry settings or automations. Other users of the dashboard see the same configured readings.
+
+### Placement and whole-device controls (alpha.18)
+
+In a placement tool, tapping a different room selects it without placing anything. Choose an entity and tap inside the selected room to place the marker. Whole-device markers now expose registered, enabled switch and climate/humidifier members as controls in the assigned room, unless an individual entity is explicitly assigned elsewhere. The marker does not modify HA areas or registry data.

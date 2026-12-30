@@ -2,8 +2,8 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
 const ctx=vm.createContext({});
-vm.runInContext(fs.readFileSync(__dirname+'/../src/core.js','utf8')+'\n'+fs.readFileSync(__dirname+'/../src/live.js','utf8')+'\nthis.L=NexusLive;',ctx);
-const L=ctx.L;
+vm.runInContext(fs.readFileSync(__dirname+'/../src/core.js','utf8')+'\n'+fs.readFileSync(__dirname+'/../src/live.js','utf8')+'\nthis.L=NexusLive;this.C=NexusCore;',ctx);
+const L=ctx.L,C=ctx.C;
 const normal={state:'on',attributes:{friendly_name:'Desk',supported_color_modes:['rgbw'],brightness:128,rgb_color:[20,30,40],effect_list:['Static','Aurora'],effect:'Static'}};
 const hass={connected:true,states:{'light.desk':normal,'light.simple':{state:'off',attributes:{supported_color_modes:['onoff']}},'light.dead':{state:'unavailable'},'switch.test':{state:'on'}},callService(){}};
 const config={lights:{'Living room':'light.desk','Kitchen':'light.simple','Office':'light.dead','Bedroom':'switch.test'}};
@@ -123,4 +123,28 @@ test('whole-device registry links only actual visible enabled members and report
  assert.deepEqual(json(L.hardwareReadings(h,registry[0]).map(e=>[e.id,e.value])),[['sensor.battery','89 %'],['sensor.temp','21 °C']]);
  assert.ok(L.hardwareReadings({...h,connected:false},registry[0]).every(e=>e.value==='Unavailable'));
  await assert.rejects(L.loadRegistry({...h,callWS:async()=>{throw Error('Forbidden')}}),/Forbidden/);
+});
+
+test('whole device control discovery is restricted to placed registered devices and explicit mappings take precedence',()=>{
+ const c={devices:{Office:['switch.direct']},layout:JSON.parse(JSON.stringify(C.defaultLayout()))};
+ c.layout.hardware_markers=[{room:'Kitchen',device_id:'plug',x:1,y:1}];
+ const h={states:{'switch.direct':{state:'on'},'switch.plug':{state:'off'},'switch.other':{state:'on'},'humidifier.dry':{state:'on'}}};
+ const r=[{id:'plug',entities:['switch.plug','switch.direct','humidifier.dry','switch.missing']},{id:'unplaced',entities:['switch.other']}];
+ assert.deepEqual(json(L.controlConfig(c,r,h).devices),{Office:['switch.direct'],Kitchen:['switch.plug','humidifier.dry']});
+ assert.deepEqual(c.devices,{Office:['switch.direct']});
+});
+test('AC fan, swing, preset and dehumidifier controls respect reported capabilities and ranges',()=>{
+ const h={connected:true,states:{'climate.ac':{state:'cool',attributes:{supported_features:57,hvac_modes:['off','cool','dry'],min_temp:16,max_temp:30,target_temp_step:1,temperature:22,fan_modes:['auto','low','high'],fan_mode:'auto',swing_modes:['off','vertical'],preset_modes:['eco','normal']}},'humidifier.dry':{state:'on',attributes:{device_class:'dehumidifier',supported_features:1,humidity:55,current_humidity:66,min_humidity:30,max_humidity:80,target_humidity_step:5,available_modes:['normal','boost'],mode:'normal'}}},callService(){}};
+ const c={devices:{Kitchen:['climate.ac','humidifier.dry']}};
+ const r=(id,action,value)=>L.deviceRequest(h,c,'Kitchen',id,action,value,true);
+ assert.deepEqual(json(r('climate.ac','fan','high')).data,{fan_mode:'high'});
+ assert.equal(r('climate.ac','fan','bogus'),null);
+ assert.deepEqual(json(r('climate.ac','swing','vertical')).data,{swing_mode:'vertical'});
+ assert.deepEqual(json(r('climate.ac','preset','eco')).data,{preset_mode:'eco'});
+ assert.equal(r('humidifier.dry','off').service,'turn_off');
+ assert.deepEqual(json(r('humidifier.dry','humidity',50)).data,{humidity:50});
+ assert.equal(r('humidifier.dry','humidity',52),null);
+ assert.equal(r('humidifier.dry','humidity',85),null);
+ assert.deepEqual(json(r('humidifier.dry','mode','boost')).data,{mode:'boost'});
+ assert.equal(r('humidifier.dry','fan','high'),null);
 });

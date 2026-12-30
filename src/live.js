@@ -1,6 +1,8 @@
 /* Explicit, capability-aware lighting actions. No discovery or state update sends commands. */
 const NexusLive = (() => {
   const zones = NexusCore.roomNames;
+  const label=id=>String(id??'Device').replace(/^[a-z0-9_]+\./,'').replace(/_/g,' ').replace(/^./,v=>v.toUpperCase());
+  const name=(h,id)=>String(h?.states?.[id]?.attributes?.friendly_name??label(id));
   const lightId = id => typeof id === 'string' && /^light\.[a-z0-9_]+$/.test(id);
   const colorModes = ['hs','xy','rgb','rgbw','rgbww'];
   const dimModes = [...colorModes,'brightness','color_temp','white'];
@@ -20,7 +22,7 @@ const NexusLive = (() => {
   }
   function choices(hass) {
     return Object.entries(hass?.states ?? {}).filter(([id])=>lightId(id))
-      .map(([id,e])=>({id,name:String(e?.attributes?.friendly_name ?? id)}))
+      .map(([id,e])=>({id,name:name(hass,id)}))
       .sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
   }
   function info(hass,id) {
@@ -28,7 +30,7 @@ const NexusLive = (() => {
     const e = hass.states[id], a = e?.attributes ?? {};
     const modes = Array.isArray(a.supported_color_modes) ? a.supported_color_modes : [];
     const available = hass.connected !== false && ['on','off'].includes(e?.state);
-    return {id, name:String(a.friendly_name??id), state:available?e.state:'unavailable',
+    return {id, name:name(hass,id), state:available?e.state:'unavailable',
       available, mode:typeof a.color_mode==='string'?a.color_mode:null, dim:modes.some(m=>dimModes.includes(m)), color:modes.some(m=>colorModes.includes(m)),
       temperature:modes.includes('color_temp'),
       minKelvin:Number.isInteger(a.min_color_temp_kelvin)&&a.min_color_temp_kelvin>0?a.min_color_temp_kelvin:2000,
@@ -67,7 +69,7 @@ const NexusLive = (() => {
     const available=Boolean(hass?.connected!==false&&typeof raw==='string'&&!['unknown','unavailable'].includes(raw)&&(!binary||['on','off'].includes(raw)));
     const contact=binary&&['door','window','opening','garage_door'].includes(kind),motion=binary&&['motion','occupancy','presence'].includes(kind);
     let value='Unavailable';if(available){if(contact)value=raw==='on'?'Open':'Closed';else if(motion)value=raw==='on'?'Detected':'Clear';else if(binary)value=raw==='on'?'On':'Off';else value=raw+(a.unit_of_measurement?' '+a.unit_of_measurement:'');}
-    return {id,name:String(a.friendly_name??id),kind,available,raw:available?raw:null,value,contact,motion,active:available&&binary&&raw==='on',lastChanged:available?String(e.last_changed??''):''};
+    return {id,name:name(hass,id),kind,available,raw:available?raw:null,value,contact,motion,active:available&&binary&&raw==='on',lastChanged:available?String(e.last_changed??''):''};
   }
   const sensorChoices=hass=>Object.keys(hass?.states??{}).filter(NexusCore.sensorId).map(id=>sensorInfo(hass,id)).sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
   const contactInfo=(hass,id)=>{const e=sensorInfo(hass,id);if(!e?.available||!e.contact)return {value:'Unavailable',color:'#879bab'};return {value:e.raw==='on'?'Open':'Closed',color:e.raw==='on'?'#ffb36e':'#70e4cf'};};
@@ -83,14 +85,33 @@ const NexusLive = (() => {
   function deviceInfo(hass,id){
     if(!NexusCore.deviceId(id))return null;
     const domain=id.split('.')[0],e=Object.hasOwn(hass?.states??{},id)?hass.states[id]:null,a=e?.attributes??{},state=e?.state;
-    const available=Boolean(hass?.connected!==false&&(domain==='switch'?['on','off'].includes(state):hvacModes.includes(state)));
+    const available=Boolean(hass?.connected!==false&&(domain==='climate'?hvacModes.includes(state):['on','off'].includes(state)));
+    const list=v=>Array.isArray(v)?[...new Set(v.filter(x=>typeof x==='string'&&x.length))]:[];
+    const features=Number.isInteger(a.supported_features)?a.supported_features:0;
+    const humidityTarget=number(domain==='humidifier'?(a.humidity??a.target_humidity):a.humidity),minHumidity=number(a.min_humidity),maxHumidity=number(a.max_humidity),humidityStep=number(a.target_humidity_step)??1;
+    const humidity=available&&(domain==='humidifier'||domain==='climate'&&Boolean(features&4))&&humidityTarget!==null&&minHumidity!==null&&maxHumidity!==null&&minHumidity>=0&&maxHumidity<=100&&minHumidity<maxHumidity&&humidityStep>0;
+    const extras=domain==='climate'?[
+      ['fan','Fan speed',features&8,a.fan_modes,a.fan_mode],['preset','Preset',features&16,a.preset_modes,a.preset_mode],['swing','Swing',features&32,a.swing_modes,a.swing_mode],['swing_horizontal','Horizontal swing',features&256,a.swing_horizontal_modes,a.swing_horizontal_mode]
+    ]:domain==='humidifier'?[['mode','Mode',features&1,a.available_modes,a.mode]]:[];
+    const options=extras.filter(x=>x[2]&&list(x[3]).length).map(([key,title,_,values,current])=>({key,title,values:list(values),current}));
     const modes=Array.isArray(a.hvac_modes)?[...new Set(a.hvac_modes.filter(v=>hvacModes.includes(v)))]:[];
-    const min=number(a.min_temp),max=number(a.max_temp),step=number(a.target_temp_step),target=number(a.temperature),low=number(a.target_temp_low),high=number(a.target_temp_high),features=Number.isInteger(a.supported_features)?a.supported_features:0;
+    const min=number(a.min_temp),max=number(a.max_temp),step=number(a.target_temp_step),target=number(a.temperature),low=number(a.target_temp_low),high=number(a.target_temp_high);
     const unit=String(hass?.config?.unit_system?.temperature??a.temperature_unit??'');
     const bounds=available&&min!==null&&max!==null&&max>min&&step!==null&&step>0;
-    return {id,domain,name:String(a.friendly_name??id),available,state:available?state:'unavailable',modes,unit,min,max,step,target,low,high,current:available?number(a.current_temperature):null,action:String(a.hvac_action??''),single:!!(bounds&&(features&1)&&target!==null&&state!=='heat_cool'&&state!=='off'),range:!!(bounds&&(features&2)&&low!==null&&high!==null&&low<=high&&['heat_cool','auto'].includes(state)),active:available&&(domain==='switch'?state==='on':['heating','cooling','drying','fan'].includes(a.hvac_action))};
+    return {id,domain,name:name(hass,id),available,state:available?state:'unavailable',modes,unit,humidity,humidityTarget,minHumidity,maxHumidity,humidityStep,currentHumidity:available?number(a.current_humidity):null,options,deviceClass:String(a.device_class??''),min,max,step,target,low,high,current:available?number(a.current_temperature):null,action:String(a.hvac_action??a.action??''),single:!!(bounds&&(features&1)&&target!==null&&state!=='heat_cool'&&state!=='off'),range:!!(bounds&&(features&2)&&low!==null&&high!==null&&low<=high&&['heat_cool','auto'].includes(state)),active:available&&(domain!=='climate'?state==='on':['heating','cooling','drying','fan'].includes(a.hvac_action))};
   }
   const deviceChoices=hass=>Object.keys(hass?.states??{}).filter(NexusCore.deviceId).map(id=>deviceInfo(hass,id)).sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
+  function controlConfig(config,registry,hass){
+    const devices=deviceMappings(config),assigned=new Set(Object.values(devices).flat());
+    for(const marker of config.layout?.hardware_markers??[]){
+      const device=registry?.find(d=>d.id===marker.device_id);
+      for(const id of device?.entities??[]){
+        if(!NexusCore.deviceId(id)||assigned.has(id)||!Object.hasOwn(hass?.states??{},id))continue;
+        devices[marker.room]=[...(devices[marker.room]??[]),id];assigned.add(id);
+      }
+    }
+    return {...config,devices};
+  }
   // A linked power sensor is user-selected, never inferred or summed from unrelated entities.
   function powerMappings(config){
     const out={};for(const zone of NexusCore.zones(config)){
@@ -107,7 +128,9 @@ const NexusLive = (() => {
     const e=deviceInfo(hass,id);if(!e?.available)return null;
     const validTemp=v=>typeof v==='number'&&Number.isFinite(v)&&v>=e.min-1e-8&&v<=e.max+1e-8&&Math.abs((v-e.min)/e.step-Math.round((v-e.min)/e.step))<1e-6;
     let service,data={};
-    if(e.domain==='switch'&&['on','off'].includes(action))service=action==='on'?'turn_on':'turn_off';
+    if(['switch','humidifier'].includes(e.domain)&&['on','off'].includes(action))service=action==='on'?'turn_on':'turn_off';
+    else if(['climate','humidifier'].includes(e.domain)&&action==='humidity'&&e.humidity&&Number.isInteger(value)&&value>=e.minHumidity&&value<=e.maxHumidity&&Math.abs((value-e.minHumidity)/e.humidityStep-Math.round((value-e.minHumidity)/e.humidityStep))<1e-6){service='set_humidity';data={humidity:value};}
+    else if(e.options.some(o=>o.key===action&&o.values.includes(value))){const opts={fan:['set_fan_mode','fan_mode'],preset:['set_preset_mode','preset_mode'],swing:['set_swing_mode','swing_mode'],swing_horizontal:['set_swing_horizontal_mode','swing_horizontal_mode'],mode:['set_mode','mode']};if(!Object.hasOwn(opts,action))return null;const [fn,key]=opts[action];service=fn;data={[key]:value};}
     else if(e.domain==='climate'&&action==='hvac'&&e.modes.includes(value)){service='set_hvac_mode';data={hvac_mode:value};}
     else if(e.domain==='climate'&&action==='target'&&e.single&&validTemp(value)){service='set_temperature';data={temperature:value};}
     else if(e.domain==='climate'&&action==='range'&&e.range&&Array.isArray(value)&&value.length===2&&value.every(validTemp)&&value[0]<=value[1]){service='set_temperature';data={target_temp_low:value[0],target_temp_high:value[1]};}
@@ -170,8 +193,8 @@ const NexusLive = (() => {
     const details=[];
     if(available&&light){if(light.kelvin!==null)details.push(['White temperature',light.kelvin+' K']);if(light.effect)details.push(['Effect',light.effect]);}
     if(available&&control?.domain==='climate'){if(control.current!==null)details.push(['Current temperature',control.current+' '+control.unit]);if(control.target!==null)details.push(['Target',control.target+' '+control.unit]);if(control.action)details.push(['Operating',control.action]);}
-    return {id,name:String(a.friendly_name??id),available,value,details};
+    return {id,name:name(hass,id),available,value,details};
   }
-  return {registry,loadRegistry,hardwareReadings,entityReading,zones,lightId,ids,mappings,choices,info,request,roomRequest,presets,glow,roomGlow,sensorIds,sensorMappings,sensorInfo,sensorChoices,contactInfo,deviceIds,deviceMappings,deviceInfo,deviceChoices,powerMappings,powerInfo,deviceRequest};
+  return {name,label,controlConfig,registry,loadRegistry,hardwareReadings,entityReading,zones,lightId,ids,mappings,choices,info,request,roomRequest,presets,glow,roomGlow,sensorIds,sensorMappings,sensorInfo,sensorChoices,contactInfo,deviceIds,deviceMappings,deviceInfo,deviceChoices,powerMappings,powerInfo,deviceRequest};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=NexusLive;

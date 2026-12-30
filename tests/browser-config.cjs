@@ -133,7 +133,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await tool('light');
   await dg.locator('[data-graph=light]').selectOption('light.desk');
   await tap(2,1);await dg.getByText('Light marker placed in draft.').waitFor();
-  await tap(7,1);await dg.getByText('Place the light inside the selected room.').waitFor();
+  await tap(7,1);await dg.getByText('Selected Kitchen. Choose a light and tap to place it.').waitFor();
+  assert.equal(await dg.locator('[data-graph=room]').inputValue(),'Kitchen');
+  await tap(2.5,1);await dg.getByText('Selected Living room. Choose a light and tap to place it.').waitFor();
+  await dg.locator('[data-graph=light]').selectOption('light.desk');
   await tap(2.5,1);
   await dg.locator('[data-graph=light]').selectOption('light.bedside');
   await tap(4.5,2);
@@ -154,11 +157,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await dg.getByText('Whole device marker placed in draft.').waitFor();
   await dg.locator('[data-graph=room]').selectOption('Kitchen');
   await tool('light');await dg.locator('[data-graph=light]').selectOption('light.extra');
-  await tap(1,1);await dg.getByText('Place the light inside the selected room.').waitFor();
+  await tap(1,1);await dg.getByText('Selected Living room. Choose a light and tap to place it.').waitFor();
+  await tap(8,1);await dg.getByText('Selected Kitchen. Choose a light and tap to place it.').waitFor();
+  await dg.locator('[data-graph=light]').selectOption('light.extra');
   await tap(8,1);await dg.getByText('Light marker placed in draft.').waitFor();
   await tool('sensor');await dg.locator('[data-graph=sensor]').selectOption('sensor.humidity');await tap(8,2);
   await dg.getByText('Sensor marker placed in draft.').waitFor();
-  await tool('device');await dg.locator('[data-graph=device]').selectOption('switch.extra');await tap(8,3);
+  await tool('device');await tap(1,1);await dg.getByText('Selected Living room. Choose a device and tap to place it.').waitFor();await tap(8,3);await dg.getByText('Selected Kitchen. Choose a device and tap to place it.').waitFor();await dg.locator('[data-graph=device]').selectOption('switch.extra');await tap(8,3);
   await dg.getByText('Device marker placed in draft.').waitFor();
   assert.equal(await page.evaluate(()=>window.raw.views[0].cards[0].lights.Kitchen),'light.kitchen');
   if(process.env.SCREENSHOT_DIR){await dg.locator('.graph-stage').scrollIntoViewIfNeeded();await page.screenshot({path:process.env.SCREENSHOT_DIR+'/layout-workbench-'+width+'.png'});}
@@ -331,7 +336,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await settings.getByRole('button',{name:'Save configuration'}).click();
   await stats.getByText('2 sensor(s) hidden',{exact:true}).waitFor();
   assert.equal(await stats.getByText('88 %',{exact:true}).count(),0);
-  assert.equal(await stats.getByText('binary_sensor.motion',{exact:true}).count(),0);
+  assert.equal(await stats.locator('[data-reading-id="binary_sensor.motion"]').count(),0);
   assert.equal(await stats.getByText('52 %',{exact:true}).count(),1);
   assert.deepEqual(await page.evaluate(()=>window.raw.views[0].cards[0].layout.hardware_markers[0].hidden_sensors),['binary_sensor.motion','sensor.battery']);
   assert.equal(await c.locator('[data-map-sensor="binary_sensor.motion"]').innerText(),'Clear');
@@ -353,7 +358,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
 
   await stats.getByRole('button',{name:'Close',exact:true}).click();
   await c.locator('[data-act=map-light][data-value="light.desk"]').click();
-  assert.equal(await c.locator('.live-controls .entity-id').innerText(),'light.desk');
+  assert.equal(await c.locator('.live-controls [data-selected-entity]').getAttribute('data-selected-entity'),'light.desk');
   assert.equal(await c.getByRole('button',{name:'Turn on',exact:true}).isDisabled(),false);
   const closed=await sensorMap.evaluate(el=>el.toDataURL());
   await page.evaluate(()=>{window.mock.states['binary_sensor.window'].state='on';window.mock.states['binary_sensor.motion'].state='on';document.querySelector('nexus-dashboard').hass={...window.mock}});
@@ -382,13 +387,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
    await page.waitForFunction(id=>[...document.querySelector('nexus-dashboard').shadowRoot.querySelectorAll('canvas')].some(el=>el._mapHits?.some(p=>p.id===id)),id);
    const point=await canvas.evaluate((el,id)=>{const p=el._mapHits.find(p=>p.id===id),b=el.getBoundingClientRect();return {x:b.left+p.x,y:b.top+p.y}},id);
    await page.mouse.click(point.x,point.y);
-   assert.equal(await c.locator('.live-controls .entity-id').innerText(),id);
+   assert.equal(await c.locator('.live-controls [data-selected-entity]').getAttribute('data-selected-entity'),id);
   }
   await clickMarker(map,'light.bedside');
   assert.equal(await c.locator('[data-act=map-light][data-value="light.bedside"]').getAttribute('aria-pressed'),'true');
   assert.equal(await page.evaluate(()=>window.deviceCalls.length),0);
   await c.locator('[data-act=map-light][data-value="light.desk"]').click();
-  assert.equal(await c.locator('.live-controls .entity-id').innerText(),'light.desk');
+  assert.equal(await c.locator('.live-controls [data-selected-entity]').getAttribute('data-selected-entity'),'light.desk');
   // Selection cancels a queued adjustment on the old light, without sending it.
   await page.evaluate(()=>{
     const card=document.querySelector('nexus-dashboard'),el=card.shadowRoot.querySelector('#live-brightness');
@@ -397,7 +402,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   });
   await page.waitForTimeout(250);
   assert.equal(await page.evaluate(()=>window.deviceCalls.length),0);
-  assert.equal(await c.locator('.live-controls .entity-id').innerText(),'light.bedside');
+  assert.equal(await c.locator('.live-controls [data-selected-entity]').getAttribute('data-selected-entity'),'light.bedside');
   await c.getByRole('button',{name:'3D',exact:true}).click();
   await c.getByRole('button',{name:'↻ Rotate'}).click();
   await clickMarker(map,'light.desk');
@@ -436,8 +441,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await page.waitForFunction(()=>document.querySelector('nexus-dashboard').shadowRoot.querySelector('[data-map-canvas]')._mapHits?.some(p=>p.id==='switch.plug'));
   const pin=await map.evaluate(el=>{const p=el._mapHits.find(p=>p.id==='switch.plug'),b=el.getBoundingClientRect();return {x:b.left+p.x,y:b.top+p.y}});
   await page.mouse.click(pin.x,pin.y);
-  await stats.getByRole('button',{name:'Open controls · Smart plug'}).click();
-  assert.equal(await devices.locator('.entity-id').innerText(),'switch.plug');
+  await stats.getByRole('button',{name:'Switch on',exact:true}).click();
+  await page.waitForFunction(()=>window.deviceCalls.length===1&&!document.querySelector('nexus-dashboard').pending);
+  await stats.getByRole('button',{name:'Close',exact:true}).click();
+  await page.evaluate(()=>window.deviceCalls=[]);
+  await c.locator('[data-act=map-control][data-value="switch.plug"]').click();
+  assert.equal(await devices.locator('[data-selected-entity]').getAttribute('data-selected-entity'),'switch.plug');
   assert.equal(await page.evaluate(()=>window.deviceCalls.length),0);
   await devices.getByRole('button',{name:'Switch on'}).click();
   await page.waitForFunction(()=>window.deviceCalls.length===1&&!document.querySelector('nexus-dashboard').pending);

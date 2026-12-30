@@ -50,3 +50,9 @@ White-temperature presets are 2200, 2700, 3000, 4000, 5000 and 6500 K, visible o
 ## Live navigation
 
 The installed dashboard keeps the original eight tabs. Bridge contains the combined floor plan, lighting and assigned switch/heating controls. Rooms contains the interactive floor plan and room/layout configuration cogs. Lights opens the lighting controls. Climate and Power show assigned thermostat or switch controls and matching, reported sensor readings. Security shows assigned contact, motion and safety sensors; Systems shows assigned sensor and whole-device readings and the optional entity monitor. Assistant is not configured and does not simulate commands. Navigating does not send a device command. On narrow screens the navigation is arranged in two rows.
+
+## Alpha.18 climate and mobile controls
+
+Use **Arrange mobile** on narrow screens to reorder the Bridge panels and navigation tabs. The settings are stored in the current browser per dashboard path, not in Home Assistant.
+
+Tap a device status popup to command assigned switches directly. A placed whole registered device supplies its visible, enabled switch, climate and humidifier entity members to the related page, without changing persisted individual mappings. Individual explicit assignments take precedence. Climate controls display actual advertised HVAC, fan, preset, swing and target settings; humidifier and dehumidifier entities use on/off, supported humidity ranges and modes. No unsupported or unavailable device command is sent. If an integration only exposes a switch, it has power controls only. Colour changes commit on native input or inline RGB slider movement, with a short debounce. Presets are also available.

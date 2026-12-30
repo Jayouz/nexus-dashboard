@@ -1,3 +1,13 @@
+## v0.2.0-alpha.18 — Mobile arrangement, placement and climate controls (unpublished)
+
+- Reorder Bridge panels and navigation tabs on narrow screens using Arrange mobile; preferences are local to the browser/dashboard.
+- Tap another room in any placement tool to select that room first; choose a device and tap to place it.
+- Show friendly entity names in normal views without raw entity ID subtitles.
+- RGB input is committed without Enter, with debounced requests, inline RGB sliders and colour presets.
+- Switches have direct on/off buttons in the device status popup. Placed whole devices expose verified registered switch and climate entities, with explicit individual assignments taking precedence.
+- Climate control supports advertised fan, preset and swing modes; humidifier/dehumidifier entities support power, target humidity and available modes. No automatic commands.
+- Add regression coverage for mobile layout arrangement, room selection, RGB input, registered switch and climate controls.
+
 ## v0.2.0-alpha.17 — Per-device sensor visibility (unpublished)
 
 - Open a placed whole device and choose Configure sensors to show or hide individual sensor and binary sensor readings in its status popup.
