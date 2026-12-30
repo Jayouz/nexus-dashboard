@@ -3,7 +3,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  try{for(const [width,height] of [[1440,1000],[390,844]]){
-  const page=await browser.newPage({viewport:{width,height}});
+  const page=await browser.newPage({viewport:{width,height},hasTouch:width===390});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('https://nexus.test/**',route=>route.fulfill({contentType:'text/html',body:fs.readFileSync(path.join(__dirname,'../demo/index.html'),'utf8')}));
   await page.goto('https://nexus.test/nexus-test/bridge');
@@ -25,6 +25,45 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await c.getByRole('button',{name:'Edit dashboard'}).click();
   assert.equal(await c.getByText('Edit mode',{exact:true}).count(),1);
   assert.equal(await c.getByRole('button',{name:'Turn on',exact:true}).isDisabled(),true);
+  // Actual mouse/touch drag from dedicated handle, insertion preview and persisted responsive order.
+  {
+  assert.equal(await c.locator('[data-bridge-panel]').count(),4);
+  const kind=width===390?'panels':'desktopPanels',other=width===390?'desktopPanels':'panels';
+  const before=await page.evaluate(()=>JSON.parse(JSON.stringify(document.querySelector('nexus-dashboard').mobileOrder)));
+  const source=width===390?'monitor':'map',target=width===390?'devices':'lighting',side=width===390?'before':'after';
+  const handle=c.locator('[data-act=panel-handle][data-value="'+source+'"]'),drop=c.locator('[data-bridge-panel="'+target+'"]');
+  await drop.scrollIntoViewIfNeeded();await handle.scrollIntoViewIfNeeded();
+  const a=await handle.boundingBox(),b=await drop.boundingBox();
+  const from={x:a.x+a.width/2,y:a.y+a.height/2},to=width===390?{x:b.x+b.width*.5,y:b.y+Math.min(25,b.height/4)}:{x:b.x+b.width*.75,y:b.y+Math.min(60,b.height/3)};
+  assert.ok(from.y>0&&from.y<height&&to.y>0&&to.y<height,JSON.stringify({from,to,height}));
+  if(width===390){
+   const client=await page.context().newCDPSession(page);
+   await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[from]});
+   await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[to]});
+   await drop.getAttribute('data-drop-side').then(v=>assert.equal(v,side));
+   await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await client.detach();
+  }else{
+   await page.mouse.move(from.x,from.y);await page.mouse.down();await page.mouse.move(to.x,to.y,{steps:8});
+   assert.equal(await drop.getAttribute('data-drop-side'),side);
+   await page.mouse.up();
+  }
+  const expected=before[kind].filter(v=>v!==source);expected.splice(expected.indexOf(target)+(side==='after'?1:0),0,source);
+  const after=await page.evaluate(()=>JSON.parse(JSON.stringify(document.querySelector('nexus-dashboard').mobileOrder)));
+  assert.deepEqual(after[kind],expected);assert.deepEqual(after[other],before[other]);
+  assert.equal(await c.locator('[data-bridge-panel="'+source+'"]').evaluate(el=>getComputedStyle(el).order),String(expected.indexOf(source)));
+  await page.evaluate(()=>{const card=document.querySelector('nexus-dashboard');card.loadMobileOrder();card.render()});
+  assert.deepEqual(await page.evaluate(k=>document.querySelector('nexus-dashboard').mobileOrder[k],kind),expected);
+  if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/bridge-edit-'+width+'.png',fullPage:true});
+  await c.getByRole('button',{name:'Undo last move'}).click();
+  assert.deepEqual(await page.evaluate(k=>document.querySelector('nexus-dashboard').mobileOrder[k],kind),before[kind]);
+  // Keyboard moves use the same persistence and undo path.
+  await handle.focus();await handle.press(width===390?'ArrowUp':'ArrowRight');
+  assert.deepEqual(await page.evaluate(k=>document.querySelector('nexus-dashboard').mobileOrder[k],kind),expected);
+  await c.getByRole('button',{name:'Undo last move'}).click();
+  assert.deepEqual(await page.evaluate(k=>document.querySelector('nexus-dashboard').mobileOrder[k],kind),before[kind]);
+  assert.equal(await page.evaluate(()=>window.writes.length+window.deviceCalls.length),0);
+  }
+
   const visibleRoom=c.locator('.cog[data-value="Living room"]:visible');
   await visibleRoom.click();
   const dg=c.getByRole('dialog');

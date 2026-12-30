@@ -105,3 +105,22 @@ test('custom display name and icon never redirect commands',async()=>{
  assert.match(root.innerHTML,/Server &lt;safe&gt;/);assert.equal(card.icon('switch.p')[0],'Server');
  card.openInspection('Kitchen','switch.p','device');assert.match(card.inspectionContent(),/Server &lt;safe&gt;/);await card.inspectSwitch('switch.p','off');assert.equal(calls[0][3].entity_id,'switch.p');card.disconnectedCallback();
 });
+
+test('direct Bridge panel arrangement preserves the other layout and rejects unsafe or invalid changes',()=>{
+ const {card,root}=setup();card.clientWidth=1440;card.setConfig({type:'custom:nexus-dashboard',lights:{Kitchen:'light.a'}});
+ card.hass={connected:true,user:{is_admin:true},states:{'light.a':{state:'on'}},callWS(){throw Error('No dashboard write')},callService(){throw Error('No service call')}};
+ card.pagePath=()=>'/nexus-test/bridge';
+ assert.equal(card.commitBridgeOrder('map','lighting','after'),false);
+ card.editing=true;card.render();
+ assert.match(root.innerHTML,/data-act="panel-handle"/);assert.match(root.innerHTML,/data-bridge-panel="devices"/);
+ const mobile=JSON.stringify(card.mobileOrder.panels),old=JSON.stringify(card.mobileOrder.desktopPanels);
+ assert.equal(card.commitBridgeOrder('map','lighting','after','desktopPanels'),true);
+ assert.equal(card.mobileOrder.desktopPanels[0],'lighting');assert.equal(JSON.stringify(card.mobileOrder.panels),mobile);
+ assert.equal(card.commitBridgeOrder('map','lighting','after','desktopPanels'),false);
+ assert.equal(card.commitBridgeOrder('map','invalid','before','desktopPanels'),false);
+ card.undoBridgeMove();assert.equal(JSON.stringify(card.mobileOrder.desktopPanels),old);
+ card.clientWidth=390;assert.equal(card.stepBridgePanel('map',-1),true);assert.equal(card.mobileOrder.panels[0],'map');assert.equal(JSON.stringify(card.mobileOrder.desktopPanels),old);
+ card.pending=true;assert.equal(card.stepBridgePanel('map',1),false);card.pending=false;
+ card.editing=false;card.render();assert.doesNotMatch(root.innerHTML,/data-act="panel-handle"/);
+ card.disconnectedCallback();
+});

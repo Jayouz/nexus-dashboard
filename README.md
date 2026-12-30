@@ -114,3 +114,7 @@ Settings includes navigation visibility and arrangement, independent desktop/mob
 - Show/hide Bridge panels directly in desktop settings. Visibility is shared across screen sizes in the browser.
 - On the Power tab, select a plug and choose Link power sensor or Change power sensor. The read-only link does not require a separate room sensor assignment. Power sensors reporting W, kW or mW can be recognised without a device class; energy totals in kWh are excluded.
 - Climate target controls are centred and styled by the reported HVAC mode.
+
+### Direct Bridge layout editing
+
+Open **Edit dashboard** on the Command Bridge. Drag a panel by its Move handle; the cyan insertion line shows where it will land. Desktop panels snap into the existing two-column grid, while phones use a separate vertical panel order. Use the arrow buttons or arrow keys on a focused handle as an alternative, and Undo last move to reverse the latest move. Desktop widths can be toggled on the panel toolbar. Moves save locally on release; Escape or a cancelled gesture discards the in-progress move. Press Done to exit. No Home Assistant device commands or shared configuration writes are made by arranging panels.

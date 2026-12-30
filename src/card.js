@@ -32,7 +32,7 @@ const deviceIcons={
 };
 const navPositions=['auto','top','bottom','left','right'];
 class NexusDashboard extends HTMLElement{
- constructor(){super();this.attachShadow({mode:'open'});this.s=C.initialState();this.mobileOrder=null;this.mobileArrange=null;this.config=NexusConfig.normalize({});this.mapLevel='all';this.mapMode='3d';this.mapStack=false;this._hass=null;this._haContext=false;this.deviceZone=null;this.deviceId=null;this.deviceMessage='';this.hardwareRegistry=null;this.registryError='';this.registryRequest=null;this.inspection=null;this.pending=false;this.powerPending=false;this.editing=false;this.configDialog=null;this.configBusy=false;this.configStatus='';this.liveZone=C.roomNames[0];this.liveId=null;this.liveAll=false;this.liveDraft={};this.liveMessage='';this.adjustQueue=new Map();this.adjustTimer=null;this.adjustEpoch=0;this.adjustLast=0;this.lastColorInput=null;this.colorSelection=null;this.phase=0;this._connected=false;this._click=this.click.bind(this);this._input=this.input.bind(this);this._submit=this.submit.bind(this);this._change=this.change.bind(this);this._blur=this.blurLive.bind(this);this._placementKey=this.placementKey.bind(this);}
+ constructor(){super();this.attachShadow({mode:'open'});this.s=C.initialState();this.mobileOrder=null;this.mobileArrange=null;this.panelDrag=null;this.panelUndo=null;this.config=NexusConfig.normalize({});this.mapLevel='all';this.mapMode='3d';this.mapStack=false;this._hass=null;this._haContext=false;this.deviceZone=null;this.deviceId=null;this.deviceMessage='';this.hardwareRegistry=null;this.registryError='';this.registryRequest=null;this.inspection=null;this.pending=false;this.powerPending=false;this.editing=false;this.configDialog=null;this.configBusy=false;this.configStatus='';this.liveZone=C.roomNames[0];this.liveId=null;this.liveAll=false;this.liveDraft={};this.liveMessage='';this.adjustQueue=new Map();this.adjustTimer=null;this.adjustEpoch=0;this.adjustLast=0;this.lastColorInput=null;this.colorSelection=null;this.phase=0;this._connected=false;this._click=this.click.bind(this);this._input=this.input.bind(this);this._submit=this.submit.bind(this);this._change=this.change.bind(this);this._blur=this.blurLive.bind(this);this._placementKey=this.placementKey.bind(this);this._panelDown=this.panelPointerDown.bind(this);this._panelMove=this.panelPointerMove.bind(this);this._panelEnd=this.panelPointerEnd.bind(this);this._panelKey=this.panelKey.bind(this);}
  setConfig(c){if(c?.type==='custom:nexus-dashboard')this._haContext=true;this.clearAdjustments();this.liveAll=false;this.config=NexusConfig.normalize(c);this.inspection=null;this.syncLayout();if(this._connected)this.ensureHardware();if(!this.configBusy){this.configDialog=null;this.configStatus='';}if(this._connected)this.render();}
  get isLive(){return this._haContext}
  ready(){return Boolean(this._hass?.states&&this._hass.connected!==false)}
@@ -56,8 +56,8 @@ class NexusDashboard extends HTMLElement{
  static getConfigElement(){return document.createElement('nexus-dashboard-editor')}
  static getStubConfig(){return {lights:{}}}
  getCardSize(){return 12}
- connectedCallback(){if(this._connected)return;this._connected=true;this.loadMobileOrder();this.ensureHardware();if((this.clientWidth>0&&this.clientWidth<=650)||matchMedia('(max-width: 650px)').matches)this.mapLevel=this.config.layout.levels[0].id;this.shadowRoot.addEventListener('click',this._click);this.shadowRoot.addEventListener('keydown',this._placementKey);this.shadowRoot.addEventListener('input',this._input);this.shadowRoot.addEventListener('change',this._change);this.shadowRoot.addEventListener('focusout',this._blur);this.shadowRoot.addEventListener('submit',this._submit);this.observer=new ResizeObserver(()=>this.draw());this.observer.observe(this);this.timer=setInterval(()=>{this.phase++;if(!matchMedia('(prefers-reduced-motion: reduce)').matches)this.paintStrip();this.clock()},100);this.render();}
- disconnectedCallback(){this._connected=false;this.mobileArrange=null;this.inspection=null;this.hardwareRegistry=null;this.registryRequest=null;this.editing=false;this.configDialog=null;this.clearAdjustments();clearInterval(this.timer);this.observer?.disconnect();this.shadowRoot.removeEventListener('click',this._click);this.shadowRoot.removeEventListener('keydown',this._placementKey);this.shadowRoot.removeEventListener('input',this._input);this.shadowRoot.removeEventListener('change',this._change);this.shadowRoot.removeEventListener('focusout',this._blur);this.shadowRoot.removeEventListener('submit',this._submit);}
+ connectedCallback(){if(this._connected)return;this._connected=true;this.loadMobileOrder();this.ensureHardware();if((this.clientWidth>0&&this.clientWidth<=650)||matchMedia('(max-width: 650px)').matches)this.mapLevel=this.config.layout.levels[0].id;this.shadowRoot.addEventListener('click',this._click);this.shadowRoot.addEventListener('keydown',this._placementKey);this.shadowRoot.addEventListener('pointerdown',this._panelDown);this.shadowRoot.addEventListener('pointermove',this._panelMove);for(const event of ['pointerup','pointercancel','lostpointercapture'])this.shadowRoot.addEventListener(event,this._panelEnd);this.shadowRoot.addEventListener('keydown',this._panelKey);this.shadowRoot.addEventListener('input',this._input);this.shadowRoot.addEventListener('change',this._change);this.shadowRoot.addEventListener('focusout',this._blur);this.shadowRoot.addEventListener('submit',this._submit);this.observer=new ResizeObserver(()=>this.draw());this.observer.observe(this);this.timer=setInterval(()=>{this.phase++;if(!matchMedia('(prefers-reduced-motion: reduce)').matches)this.paintStrip();this.clock()},100);this.render();}
+ disconnectedCallback(){this.cancelPanelDrag();this.panelUndo=null;this._connected=false;this.mobileArrange=null;this.inspection=null;this.hardwareRegistry=null;this.registryRequest=null;this.editing=false;this.configDialog=null;this.clearAdjustments();clearInterval(this.timer);this.observer?.disconnect();this.shadowRoot.removeEventListener('click',this._click);this.shadowRoot.removeEventListener('keydown',this._placementKey);this.shadowRoot.removeEventListener('pointerdown',this._panelDown);this.shadowRoot.removeEventListener('pointermove',this._panelMove);for(const event of ['pointerup','pointercancel','lostpointercapture'])this.shadowRoot.removeEventListener(event,this._panelEnd);this.shadowRoot.removeEventListener('keydown',this._panelKey);this.shadowRoot.removeEventListener('input',this._input);this.shadowRoot.removeEventListener('change',this._change);this.shadowRoot.removeEventListener('focusout',this._blur);this.shadowRoot.removeEventListener('submit',this._submit);}
  syncLayout(){C.syncRooms(this.s,this.config);if(!this.zones().includes(this.liveZone)||!NexusLive.ids(this.config,this.liveZone).length){this.liveZone=this.zones().find(z=>NexusLive.ids(this.config,z).length)??this.zones()[0];this.liveId=null}if(!NexusLive.ids(this.config,this.liveZone).includes(this.liveId))this.liveId=NexusLive.ids(this.config,this.liveZone)[0]??null;if(!this.config.layout.levels.some(l=>l.id===this.mapLevel))this.mapLevel='all';if(!this.controlIds(this.deviceZone).includes(this.deviceId)){this.deviceZone=this.zones().find(z=>this.controlIds(z).length)??null;this.deviceId=this.controlIds(this.deviceZone)[0]??null}}
  zones(){return C.zones(this.config)}
  roomName(id,withLevel=false){const r=this.config.layout.rooms.find(r=>r.id===id);return r?(r.name+(withLevel&&this.config.layout.levels.length>1?' · '+this.config.layout.levels.find(l=>l.id===r.level).name:'')):String(id??'')}
@@ -418,9 +418,9 @@ class NexusDashboard extends HTMLElement{
  }
  async toggleEdit(){
   if(this.pending||this.configBusy)return;
-  if(this.editing){this.editing=false;this.configDialog=null;this.configStatus='';this.render();return}
+  if(this.editing){this.cancelPanelDrag();this.panelUndo=null;this.editing=false;this.configDialog=null;this.configStatus='';this.render();return}
   if(!this.canEdit())return;
-  this.clearAdjustments();this.inspection=null;this.editing=true;this.configStatus='';this.render();
+  this.clearAdjustments();this.inspection=null;this.panelUndo=null;this.editing=true;this.configStatus='';this.render();
  }
  async openConfig(kind,zone){
   if(this.pending||this.configBusy||this.configDialog||!this.canEdit())return;
@@ -862,8 +862,103 @@ class NexusDashboard extends HTMLElement{
    case 'climate':case 'energy':return this.devicePanel()+this.liveReadings(this.s.page);
    case 'security':case 'systems':return this.liveReadings(this.s.page);
    case 'assistant':return this.panel(this.head('NEXUS assistant','NOT CONFIGURED')+'<p class="notice">No Home Assistant conversation integration has been connected to NEXUS yet. No simulated commands are available on the installed dashboard.</p>');
-   default:{const d=this.mobileOrder??this.defaultPreferences(),vars=mobilePanels.flatMap(([id])=>['--mobile-'+id+':'+this.mobileOrderIndex('panels',id),'--desktop-'+id+':'+this.mobileOrderIndex('desktopPanels',id),'--span-'+id+':'+(d.widths[id]==='full'?2:1)]).join(';')+';--desktop-map-height:'+({compact:200,standard:252,large:420}[d.mapHeight])+'px';return '<div class="bridge-panels" style="'+vars+'"><div class="grid live-map-grid">'+(this.panelVisible('map')?this.model():'')+(this.panelVisible('lighting')?this.liveLighting():'')+'</div>'+(this.panelVisible('devices')?this.devicePanel():'')+(this.panelVisible('monitor')?this.liveSection():'')+(!mobilePanels.some(([id])=>this.panelVisible(id))?this.panel('<p class="notice">All Bridge panels are hidden. Restore panels in Settings.</p>'):'')+'</div>'}
+   default:{const d=this.mobileOrder??this.defaultPreferences(),vars=mobilePanels.flatMap(([id])=>['--mobile-'+id+':'+this.mobileOrderIndex('panels',id),'--desktop-'+id+':'+this.mobileOrderIndex('desktopPanels',id),'--span-'+id+':'+(d.widths[id]==='full'?2:1)]).join(';')+';--desktop-map-height:'+({compact:200,standard:252,large:420}[d.mapHeight])+'px';return '<div class="bridge-panels" style="'+vars+'"><div class="grid live-map-grid">'+(this.panelVisible('map')?this.bridgePanel('map',this.model()):'')+(this.panelVisible('lighting')?this.bridgePanel('lighting',this.liveLighting()):'')+'</div>'+(this.panelVisible('devices')?this.bridgePanel('devices',this.devicePanel()):'')+(this.panelVisible('monitor')?this.bridgePanel('monitor',this.liveSection()):'')+(!mobilePanels.some(([id])=>this.panelVisible(id))?this.panel('<p class="notice">All Bridge panels are hidden. Restore panels in Settings.</p>'):'')+'</div>'}
   }
+ }
+ // Bridge layout gestures are browser-local and never issue Home Assistant service or config writes.
+ bridgeLayoutKind(){return this.clientWidth>850?'desktopPanels':'panels'}
+ canArrangeBridge(){return !!(this._connected&&this.isLive&&this.editing&&this.canEdit()&&this.s.page==='overview'&&!this.pending&&!this.configBusy&&!this.configDialog&&!this.mobileArrange&&!this.inspection)}
+ bridgeName(id){return mobilePanels.find(v=>v[0]===id)?.[1]??id}
+ bridgePanel(id,markup){
+  if(!markup&&this.canArrangeBridge()){const classes={map:'floor-plan-panel',lighting:'live-lights',devices:'device-panel',monitor:'entity-monitor'};markup=this.panel(this.head(this.bridgeName(id),'NOT CONFIGURED')+'<p class="notice">No entities assigned yet. This panel will appear in its chosen position when configured.</p>',classes[id])}
+  if(!markup)return '';
+  const name=this.bridgeName(id),kind=this.bridgeLayoutKind(),d=this.mobileOrder??this.defaultPreferences(),order=d[kind],i=order.indexOf(id);
+  const toolbar=this.canArrangeBridge()?'<div class="bridge-edit-tools"><button type="button" class="bridge-drag-handle" data-act="panel-handle" data-value="'+id+'" aria-label="Drag '+esc(name)+'" title="Drag '+esc(name)+'; arrow keys move it"><span aria-hidden="true">⠿</span><span>Move '+esc(name)+'</span></button><div class="bridge-edit-actions">'+this.btn('panel-step','↑','data-value="'+id+'" data-direction="-1" aria-label="Move '+esc(name)+' earlier" '+(!i?'disabled':''))+this.btn('panel-step','↓','data-value="'+id+'" data-direction="1" aria-label="Move '+esc(name)+' later" '+(i===order.length-1?'disabled':''))+'<button type="button" class="action bridge-width" data-act="panel-width" data-value="'+id+'" aria-label="Toggle '+esc(name)+' width">'+(d.widths[id]==='full'?'Full width':'½ width')+'</button></div></div>':'';
+  return markup.replace(/^<section class="[^"]*">/,opening=>opening.slice(0,-1)+' data-bridge-panel="'+id+'">').replace(/<div class="head">[^]*?<\/div>/,head=>head+toolbar);
+ }
+ commitBridgeOrder(id,target,side,kind=this.bridgeLayoutKind()){
+  if(!this.canArrangeBridge()||!['desktopPanels','panels'].includes(kind)||kind!==this.bridgeLayoutKind()||id===target||!['before','after'].includes(side))return false;
+  const d=this.normalizePreferences(this.mobileOrder),old=[...d[kind]];
+  if(!old.includes(id)||!old.includes(target))return false;
+  const list=old.filter(v=>v!==id),at=list.indexOf(target)+(side==='after'?1:0);list.splice(at,0,id);
+  if(list.every((v,i)=>v===old[i]))return false;
+  this.panelUndo={kind,order:old};d[kind]=list;this.savePreferences(d);this.render();this.q('[data-act="panel-handle"][data-value="'+id+'"]')?.focus({preventScroll:true});return true;
+ }
+ stepBridgePanel(id,direction){
+  if(!this.canArrangeBridge()||![-1,1].includes(direction))return false;
+  const kind=this.bridgeLayoutKind(),order=(this.mobileOrder??this.defaultPreferences())[kind],at=order.indexOf(id),target=order[at+direction];
+  return at>=0&&target?this.commitBridgeOrder(id,target,direction<0?'before':'after',kind):false;
+ }
+ undoBridgeMove(){
+  if(!this.canArrangeBridge()||!this.panelUndo)return;
+  const d=this.normalizePreferences(this.mobileOrder),{kind,order}=this.panelUndo;d[kind]=order;this.panelUndo=null;this.savePreferences(d);this.render();
+ }
+ panelPointerDown(e){
+  const handle=e.target.closest?.('.bridge-drag-handle');
+  if(!handle||!this.canArrangeBridge()||this.panelDrag||e.button!==0||!e.isPrimary)return;
+  const panel=handle.closest('[data-bridge-panel]'),grid=this.q('.bridge-panels');if(!panel||!grid)return;
+  e.preventDefault();handle.focus({preventScroll:true});
+  try{handle.setPointerCapture(e.pointerId)}catch{return}
+  this.panelDrag={id:panel.dataset.bridgePanel,pointer:e.pointerId,kind:this.bridgeLayoutKind(),handle,panel,grid,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,active:false,target:null,side:null,raf:null};
+ }
+ panelPointerMove(e){
+  const d=this.panelDrag;if(!d||e.pointerId!==d.pointer)return;
+  if(!this.canArrangeBridge()||d.kind!==this.bridgeLayoutKind()){this.cancelPanelDrag();return}
+  d.x=e.clientX;d.y=e.clientY;if(!d.active&&Math.hypot(d.x-d.startX,d.y-d.startY)<6)return;
+  e.preventDefault();if(!d.active){d.active=true;d.panel.setAttribute('data-drag-source','true');d.grid.setAttribute('data-arranging','true');this.panelDragFrame(d)}
+  this.updatePanelDrop(d);
+ }
+ panelDragFrame(d){
+  if(this.panelDrag!==d||!d.active)return;
+  if(!this.canArrangeBridge()||d.kind!==this.bridgeLayoutKind()){this.cancelPanelDrag();return}
+  // Find the scroll container in HA's nested shadow DOM; fall back to the window.
+  let el=d.grid,scrolled=false;const vh=window.innerHeight;
+  while(el){
+   if(el.nodeType===1&&el.scrollHeight>el.clientHeight+1&&/auto|scroll|overlay/.test(getComputedStyle(el).overflowY)){
+    const r=el.getBoundingClientRect(),top=Math.max(0,r.top),bottom=Math.min(vh,r.bottom),delta=d.y<top+48?-Math.ceil((top+48-d.y)/4):d.y>bottom-48?Math.ceil((d.y-bottom+48)/4):0;
+    if(d.y>=top-16&&d.y<=bottom+16&&((delta<0&&el.scrollTop>0)||(delta>0&&el.scrollTop+el.clientHeight<el.scrollHeight-1))){el.scrollTop+=Math.max(-22,Math.min(22,delta));scrolled=true;break}
+   }
+   el=el.parentElement??el.getRootNode?.().host??null;
+  }
+  if(!scrolled&&d.y>=0&&d.y<=vh){const delta=d.y<48?-Math.ceil((48-d.y)/4):d.y>vh-48?Math.ceil((d.y-vh+48)/4):0;if(delta)window.scrollBy(0,Math.max(-22,Math.min(22,delta)))}
+  this.updatePanelDrop(d);d.raf=requestAnimationFrame(()=>this.panelDragFrame(d));
+ }
+ updatePanelDrop(d){
+  if(this.panelDrag!==d||!d.active)return;
+  const g=d.grid.getBoundingClientRect(),x=d.x,y=d.y;
+  let best=null,distance=Infinity,side=null,axis=null;
+  if(x>=g.left-12&&x<=g.right+12&&y>=g.top-12&&y<=g.bottom+12){
+   for(const el of this.all('[data-bridge-panel]')){
+    const r=el.getBoundingClientRect();if(r.width<1||r.height<1)continue;
+    const dx=Math.max(r.left-x,0,x-r.right),dy=Math.max(r.top-y,0,y-r.bottom),dist=dx*dx+dy*dy;
+    if(dist<distance){distance=dist;best=el;axis=d.kind==='desktopPanels'&&r.width<g.width*.75?'horizontal':'vertical';side=axis==='horizontal'?(x<r.left+r.width/2?'before':'after'):(y<r.top+r.height/2?'before':'after')}
+   }
+  }
+  if(best===d.panel){best=null;side=null}
+  if(d.target!==best||d.side!==side){
+   d.target?.removeAttribute('data-drop-side');d.target?.removeAttribute('data-drop-axis');
+   d.target=best;d.side=side;if(best){best.setAttribute('data-drop-side',side);best.setAttribute('data-drop-axis',axis)}
+   const status=this.q('[data-panel-drag-status]');if(status)status.textContent=best?'Drop '+side+' '+this.bridgeName(best.dataset.bridgePanel):'Drag to another panel, then release.';
+  }
+ }
+ cancelPanelDrag(){
+  const d=this.panelDrag;if(!d)return;this.panelDrag=null;
+  if(d.raf!==null)cancelAnimationFrame(d.raf);
+  d.panel.removeAttribute('data-drag-source');d.grid.removeAttribute('data-arranging');d.target?.removeAttribute('data-drop-side');d.target?.removeAttribute('data-drop-axis');
+  try{if(d.handle.hasPointerCapture(d.pointer))d.handle.releasePointerCapture(d.pointer)}catch{}
+  const status=this.q('[data-panel-drag-status]');if(status)status.textContent='Drag a panel handle to move it.';
+ }
+ panelPointerEnd(e){
+  const d=this.panelDrag;if(!d||e.pointerId!==d.pointer)return;
+  if(e.type==='pointerup'&&d.active){d.x=e.clientX;d.y=e.clientY;this.updatePanelDrop(d)}
+  const target=d.target?.dataset.bridgePanel,side=d.side,commit=e.type==='pointerup'&&d.active;
+  this.cancelPanelDrag();if(commit&&target)this.commitBridgeOrder(d.id,target,side,d.kind);
+ }
+ panelKey(e){
+  if(e.key==='Escape'&&this.panelDrag){e.preventDefault();this.cancelPanelDrag();return}
+  const handle=e.target.closest?.('.bridge-drag-handle');if(!handle||!this.canArrangeBridge())return;
+  const direction=['ArrowUp','ArrowLeft'].includes(e.key)?-1:['ArrowDown','ArrowRight'].includes(e.key)?1:0;
+  if(direction){e.preventDefault();this.stepBridgePanel(handle.dataset.value,direction)}
  }
  mobileOrderKey(){return 'nexus-mobile-order:'+this.pagePath()}
  defaultPreferences(){return {tabs:nav.map(n=>n[0]),panels:mobilePanels.map(n=>n[0]),desktopPanels:['map','lighting','devices','monitor'],position:'auto',hiddenTabs:[],hiddenPanels:[],widths:{map:'half',lighting:'half',devices:'full',monitor:'full'},mapHeight:'standard',navDensity:'labels',sticky:false}}
@@ -883,7 +978,7 @@ class NexusDashboard extends HTMLElement{
  tabVisible(id){return !this.mobileOrder?.hiddenTabs?.includes(id)}
  openMobileArrange(){
   if(this.pending||this.configDialog||this.inspection||this.mobileArrange)return;
-  this.clearAdjustments();this.mobileArrange=this.normalizePreferences(this.mobileOrder);this.render();
+  this.clearAdjustments();this.panelUndo=null;this.mobileArrange=this.normalizePreferences(this.mobileOrder);this.render();
  }
  mobileArrangeMarkup(){
   const d=this.mobileArrange;if(!d)return '';
@@ -915,6 +1010,7 @@ class NexusDashboard extends HTMLElement{
  }
  render(){
  if(!this._connected)return;
+ this.cancelPanelDrag();
  const s=this.s,m=C.metrics(s);let content='';
  if(this.isLive)content=this.livePage();
  else if(s.page==='overview')content='<div class="kpis">'+this.kpi('Internal climate','21.4','°C','Target '+s.target.toFixed(1)+'°C','climate')+this.kpi('Outside','6','°C','Partly cloudy','habitat')+this.kpi('Power draw',m.load,' W','Demo household','energy')+this.kpi('Lights',m.active,' / '+this.zones().length,'Lighting zones','lighting')+'</div><div class="grid"><div class="desktop-only">'+this.model()+'</div><div class="mobile-only">'+this.panel(this.head('Room controls','DEMO')+this.rooms()+this.scenes())+'</div><div class="desktop-only">'+this.light()+'</div></div><div class="triples desktop-only">'+this.energy()+this.security()+this.systems()+'</div><div class="desktop-only">'+this.assistant()+'</div><div class="mobile-only"><div class="panel">'+this.head('NEXUS assistant','DEMO')+this.btn('page','Open command centre','data-value="assistant" style="width:100%"')+'</div></div>';
@@ -932,7 +1028,7 @@ class NexusDashboard extends HTMLElement{
  live(){const d=this.q('#live');if(!d)return;d.replaceChildren();for(const id of this.config.read_only_entities??[]){const e=C.readEntity(this._hass,id),row=document.createElement('div'),label=document.createElement('span'),val=document.createElement('b');row.className='row';val.className='liveval';label.textContent=this.deviceName(id);val.textContent=e?e.value+(e.unit?' '+e.unit:''):'Unavailable';row.append(label,val);d.append(row)}}
  clock(){const d=this.q('#clock');if(d)d.textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}
  modePanel(){
-  if(this.editing)return '<div class="mode-banner editing"><span>Edit mode · select a cog to configure. Real device controls are disabled.</span></div>'+(this.configStatus?'<p class="config-saved" role="status">'+esc(this.configStatus)+'</p>':'');
+  if(this.editing)return '<div class="mode-banner editing"><span>Edit mode · select a cog to configure. Real device controls are disabled.</span></div>'+(this.canArrangeBridge()?'<div class="bridge-edit-banner"><div><strong>Arrange '+(this.bridgeLayoutKind()==='desktopPanels'?'desktop':'mobile')+' panels</strong><span data-panel-drag-status role="status">Drag a panel handle to move it.</span><span class="caption">Moves save automatically to this browser.</span></div>'+this.btn('panel-undo','Undo last move',this.panelUndo?'':'disabled')+'</div>':this.isLive&&this.s.page!=='overview'?'<div class="bridge-edit-banner"><span>Rearrange panels on the Command Bridge.</span>'+this.btn('page','Open Bridge','data-value="overview"')+'</div>':'')+(this.configStatus?'<p class="config-saved" role="status">'+esc(this.configStatus)+'</p>':'');
   if(!this.isLive)return '<div class="mode-banner"><span>Standalone simulation · no real device commands.</span></div>';
   if(!this.ready())return '<div class="mode-banner active" role="status"><span>Home Assistant connection unavailable · readings and commands unavailable.</span></div>';
   if(typeof this._hass?.callService!=='function')return '<div class="mode-banner active"><span>Home Assistant connected · device commands unavailable.</span></div>';
@@ -958,6 +1054,10 @@ class NexusDashboard extends HTMLElement{
  if(a.startsWith('mobile-'))return this.mobileArrangeAction(a,b);
  if(this.mobileArrange)return;
  if(a==='edit-mode')return this.toggleEdit();
+ if(a==='panel-handle')return;
+ if(a==='panel-step')return this.stepBridgePanel(v,Number(b.dataset.direction));
+ if(a==='panel-undo')return this.undoBridgeMove();
+ if(a==='panel-width'){if(this.canArrangeBridge()&&this.bridgeLayoutKind()==='desktopPanels'&&mobilePanels.some(p=>p[0]===v)){const d=this.normalizePreferences(this.mobileOrder);d.widths[v]=d.widths[v]==='full'?'half':'full';this.panelUndo=null;this.savePreferences(d);this.render()}return;}
  if(a==='config-open')return this.openConfig(b.dataset.kind,v);
  if(a==='config-cancel')return this.closeConfig();
  if(a==='config-save')return this.saveConfigItem();

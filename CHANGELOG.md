@@ -6,6 +6,7 @@
 - Add an administrator-only manual power link on the Power tab; works for placed whole devices without separate sensor assignment, with read-only links and no device commands.
 - Centre thermostat setpoints and distinguish heat, cooling, auto, dry, fan and off modes using colour and text.
 - Preserve existing layout, device and power protection configuration.
+- Direct drag-and-drop Bridge panel arrangement in edit mode, with mouse/touch handles, insertion preview, independent responsive orders, keyboard moves, undo and local persistence.
 
 ## v0.2.0-alpha.22 — Dashboard personalisation
 

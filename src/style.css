@@ -87,3 +87,20 @@
 .target-deck{grid-template-columns:minmax(0,1fr);justify-content:stretch;align-content:start}
 .target-deck .target-step{box-sizing:border-box;min-width:0;justify-self:stretch;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
 .target-deck .setpoint-dial strong{color:var(--thermal)}
+
+/* Direct Bridge panel arrangement. Drag only from the handle, not a device or floor-plan control. */
+.bridge-edit-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border:1px solid #477785;background:#112b39;border-radius:8px;padding:10px 12px;margin:8px 0 12px}
+.bridge-edit-banner>div{display:grid;gap:3px;min-width:0}.bridge-edit-banner strong{color:var(--cyan)}.bridge-edit-banner [data-panel-drag-status]{font-size:13px}
+.bridge-edit-tools{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:0 0 10px;padding:4px 0 8px;border-bottom:1px dashed #477785}
+.bridge-drag-handle{display:flex;align-items:center;gap:8px;min-height:44px;min-width:0;flex:1 1 140px;text-align:left;padding:7px 9px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;background:#142f3c;color:var(--cyan);border:1px solid #477785;border-radius:7px;font:inherit;font-weight:600}
+.bridge-drag-handle>span:first-child{font-size:25px;line-height:1}.bridge-drag-handle:active{cursor:grabbing}.bridge-drag-handle:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.bridge-edit-actions{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.bridge-edit-actions .action{min-width:44px;min-height:44px;padding:6px;font-size:12px}
+.bridge-panels [data-bridge-panel]{position:relative;min-width:0}
+.bridge-panels [data-drag-source=true]{opacity:.58;outline:2px dashed var(--cyan);outline-offset:-2px}
+.bridge-panels[data-arranging=true]{cursor:grabbing;user-select:none;-webkit-user-select:none}
+.bridge-panels [data-drop-side]::after{content:"";position:absolute;z-index:8;background:var(--cyan);box-shadow:0 0 12px var(--cyan);border-radius:6px;pointer-events:none}
+.bridge-panels [data-drop-axis=vertical][data-drop-side=before]::after{left:0;right:0;top:-7px;height:4px}
+.bridge-panels [data-drop-axis=vertical][data-drop-side=after]::after{left:0;right:0;bottom:-7px;height:4px}
+.bridge-panels [data-drop-axis=horizontal][data-drop-side=before]::after{top:0;bottom:0;left:-7px;width:4px}
+.bridge-panels [data-drop-axis=horizontal][data-drop-side=after]::after{top:0;bottom:0;right:-7px;width:4px}
+@container(max-width:850px){.bridge-edit-actions .bridge-width{display:none}}
