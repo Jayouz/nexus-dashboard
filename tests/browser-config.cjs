@@ -136,6 +136,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await dg.locator('[data-act=layout-graph-remove-light][data-value="1"]').click();
   await dg.getByText('Marker removed; light assignment unchanged.').waitFor();
   await tap(4.5,2);
+  if(process.env.SCREENSHOT_DIR){await dg.locator('.graph-stage').scrollIntoViewIfNeeded();await page.screenshot({path:process.env.SCREENSHOT_DIR+'/layout-workbench-'+width+'.png'});}
   await dg.locator('[data-graph=level]').selectOption('floor-2');
   // Cancel an unfinished stair placement before saving.
   await tool('stairs');await tap(2,2);
@@ -225,6 +226,37 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.equal(await c.locator('[data-map-device="light.desk"]').innerText(),'On · 50%');
   const map=c.locator('[data-map-canvas="floor-1"]');
   await page.waitForFunction(()=>document.querySelector('nexus-dashboard').shadowRoot.querySelector('[data-map-canvas]').width>300);
+  async function clickMarker(canvas,id){
+   await canvas.scrollIntoViewIfNeeded();
+   await page.waitForFunction(id=>[...document.querySelector('nexus-dashboard').shadowRoot.querySelectorAll('canvas')].some(el=>el._mapHits?.some(p=>p.id===id)),id);
+   const point=await canvas.evaluate((el,id)=>{const p=el._mapHits.find(p=>p.id===id),b=el.getBoundingClientRect();return {x:b.left+p.x,y:b.top+p.y}},id);
+   await page.mouse.click(point.x,point.y);
+   assert.equal(await c.locator('.live-controls .entity-id').innerText(),id);
+  }
+  await clickMarker(map,'light.bedside');
+  assert.equal(await c.locator('[data-act=map-light][data-value="light.bedside"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.evaluate(()=>window.deviceCalls.length),0);
+  await c.locator('[data-act=map-light][data-value="light.desk"]').click();
+  assert.equal(await c.locator('.live-controls .entity-id').innerText(),'light.desk');
+  // Selection cancels a queued adjustment on the old light, without sending it.
+  await page.evaluate(()=>{
+    const card=document.querySelector('nexus-dashboard'),el=card.shadowRoot.querySelector('#live-brightness');
+    el.value='74';el.dispatchEvent(new Event('change',{bubbles:true,composed:true}));
+    card.shadowRoot.querySelector('[data-act=map-light][data-value="light.bedside"]').click();
+  });
+  await page.waitForTimeout(250);
+  assert.equal(await page.evaluate(()=>window.deviceCalls.length),0);
+  assert.equal(await c.locator('.live-controls .entity-id').innerText(),'light.bedside');
+  await c.getByRole('button',{name:'3D',exact:true}).click();
+  await c.getByRole('button',{name:'↻ Rotate'}).click();
+  await clickMarker(map,'light.desk');
+  await c.locator('[data-map-level]').selectOption('all');
+  await c.getByRole('button',{name:'Exploded',exact:true}).click();
+  await clickMarker(c.locator('[data-map-stack]'),'light.bedside');
+  await c.locator('[data-map-level]').selectOption('floor-1');
+  await c.getByRole('button',{name:'2D',exact:true}).click();
+  await c.locator('[data-act=map-light][data-value="light.desk"]').click();
+  await page.waitForFunction(()=>document.querySelector('nexus-dashboard').shadowRoot.querySelector('[data-map-canvas]')._mapHits?.length>0);
   const before=await map.evaluate(el=>el.toDataURL());
   await page.evaluate(()=>{window.mock.states['light.desk']={...window.mock.states['light.desk'],state:'off'};document.querySelector('nexus-dashboard').hass={...window.mock}});
   assert.equal(await c.locator('[data-map-device="light.desk"]').innerText(),'Off');

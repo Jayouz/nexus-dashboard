@@ -1,3 +1,10 @@
+## v0.2.0-alpha.10 — Interactive map and layout workbench (unpublished)
+
+- Tap a light marker on 2D, 3D or exploded plans to select and focus its individual live lighting controls without changing device state.
+- Accessible legend selection, selected-marker highlight and a return-to-map shortcut.
+- Refined dark sci-fi layout editor with grouped tools, larger blueprint, grid guides, colour key and active-tool inspector; responsive phone layout.
+- Added selection and desktop/mobile pointer regression tests.
+
 ## v0.2.0-alpha.9 — Live floor plan and light placement (unpublished)
 
 - Place, reposition and remove individual assigned light markers in the layout editor.

@@ -58,11 +58,15 @@ In Edit layout, select **Stairs**, tap a landing point inside a room, select a d
 
 In the standard 2D/3D views an arrow shows each landing and a **Stairs → [floor name]** button switches directly to the destination floor. In Exploded mode, a dashed green line connects the two landings. Stair links are room-relative, so moving a room moves its landing; if resizing or redrawing makes a landing invalid, remove the connection before changing the room. Remove links from the Stair connections list. Up to 128 links are supported.
 
+## Layout workbench
+
+The editor retains the NEXUS dark theme. Tools are grouped into Geometry, Connections and Devices, with a larger blueprint, colour key and active-tool inspector. The inspector stacks above the drawing on narrower screens. Numerical room settings and trace-image controls remain available.
+
 ## Individual light markers and live illumination
 
 Assign lights with the room cog first. Open Edit dashboard → Edit layout, select a floor and room, choose **Place light**, select an assigned light and tap inside the room. Tap again to reposition it; **Remove marker** only removes its map position, not its assignment. Save configuration to persist the changes. Each marker uses half-grid, room-local coordinates, follows room movement, and must stay inside its room; remove or reposition a marker before shrinking/redrawing a room that would exclude it. The optional layout-level `markers` list contains {room, entity_id, x, y} entries. Removing a light assignment removes its marker. Up to 512 markers are supported.
 
-Enable live lighting to see a read-only live floor plan beside the existing controls. 2D, 3D, exploded floors and detached buildings use the same markers. The numbered legend lists each assigned light, including unplaced lights, with reported on/off, dimming percentage or unavailable status. The room uses a brightness-weighted blend of its on lights, plus local halos for placed lights. White temperature is approximated in RGB; on/off-only devices use neutral white with an indicative intensity. This is not a physical lighting simulation, and does not predict a service call or send any commands from the map. Demo remains simulated.
+Enable live lighting to see a live floor plan beside the existing controls. Select a numbered marker on the map or a light in its legend to focus the matching individual controls. This cancels unsent adjustments to the previous selection; selection itself never sends a device command. Use the legend for keyboard access, unplaced lights or closely overlapping markers. Use View floor plan to return to the map. 2D, 3D, exploded floors and detached buildings use the same markers. The numbered legend lists each assigned light, including unplaced lights, with reported on/off, dimming percentage or unavailable status. The room uses a brightness-weighted blend of its on lights, plus local halos for placed lights. White temperature is approximated in RGB; on/off-only devices use neutral white with an indicative intensity. This is not a physical lighting simulation, and does not predict a service call or send any commands from the map. Demo remains simulated.
 
 ## Limitations
 
