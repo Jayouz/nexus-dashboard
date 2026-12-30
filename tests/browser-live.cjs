@@ -38,6 +38,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.equal(await c.locator('.nav button[aria-current=page]').getAttribute('data-value'),'lighting');
   await c.locator('.nav button[data-value="overview"]').click();
   assert.equal(await page.evaluate(()=>window.calls.length),0);
+  assert.equal(await c.getByRole('button',{name:'Arrange mobile'}).isVisible(),true);
   if(width===390){
    await c.getByRole('button',{name:'Arrange mobile'}).click();
    const arrange=c.getByRole('dialog',{name:'Arrange mobile dashboard'});
@@ -137,6 +138,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await page.waitForTimeout(250);
   assert.equal(await page.evaluate(()=>window.calls.length),2);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await c.locator('[data-act=live-all]').click();
+  assert.equal(await c.locator('#live-brightness').count(),0);
+  await c.locator('.live-controls').getByRole('button',{name:'Turn on',exact:true}).click();
+  await page.waitForFunction(()=>window.calls.length===3&&!document.querySelector('nexus-dashboard').pending);
+  assert.deepEqual(await page.evaluate(()=>window.calls[2]),['light','turn_on',{},{entity_id:['light.desk','light.simple','light.ct']}]);
   // Whole devices expose verified registered controls without individually mapping each entity.
   await page.evaluate(()=>{
    const card=document.querySelector('nexus-dashboard'),layout=JSON.parse(JSON.stringify(card.config.layout));layout.hardware_markers=[{device_id:'hub',room:'Kitchen',x:1,y:1}];
@@ -149,20 +155,19 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await popup.getByRole('button',{name:'Switch on',exact:true}).click();
   await page.waitForFunction(()=>window.calls.length===1&&!document.querySelector('nexus-dashboard').pending);
   assert.deepEqual(await page.evaluate(()=>window.calls[0]),['switch','turn_on',{},{entity_id:'switch.plug'}]);
-  await popup.getByRole('button',{name:'Open controls · AC'}).click();
-  assert.equal(await c.locator('h1').innerText(),'Command bridge');
-  await c.locator('.nav button[data-value="climate"]').click();
-  await c.getByRole('combobox',{name:'Fan speed'}).selectOption('high');
+  assert.equal(await popup.getByRole('button',{name:/Open controls/}).count(),0);
+  await popup.getByRole('combobox',{name:'Fan speed'}).selectOption('high');
   await page.waitForFunction(()=>window.calls.length===2&&!document.querySelector('nexus-dashboard').pending);
   assert.deepEqual(await page.evaluate(()=>window.calls[1]),['climate','set_fan_mode',{fan_mode:'high'},{entity_id:'climate.ac'}]);
-  await c.getByRole('combobox',{name:'Device to control'}).selectOption('humidifier.dry');
-  await c.getByRole('button',{name:'Target humidity decrease'}).click();
+  await popup.getByRole('button',{name:'Target humidity decrease'}).click();
   await page.waitForFunction(()=>window.calls.length===3&&!document.querySelector('nexus-dashboard').pending);
   assert.deepEqual(await page.evaluate(()=>window.calls[2]),['humidifier','set_humidity',{humidity:50},{entity_id:'humidifier.dry'}]);
   assert.equal(await c.locator('.device-controls').getByText('humidifier.dry',{exact:true}).count(),0);
-  await c.locator('.device-controls').getByRole('button',{name:'Turn off',exact:true}).click();
+  await popup.locator('[data-inspect-device="humidifier.dry"]').getByRole('button',{name:'Switch off',exact:true}).click();
   await page.waitForFunction(()=>window.calls.length===4&&!document.querySelector('nexus-dashboard').pending);
   assert.deepEqual(await page.evaluate(()=>window.calls[3]),['humidifier','turn_off',{},{entity_id:'humidifier.dry'}]);
+  await popup.getByRole('button',{name:'Close',exact:true}).click();
+  assert.equal(await c.locator('h1').innerText(),'Command bridge');
   assert.deepEqual(errors,[]);
   console.log(width+'px: direct live adjustments, multiple lights, room power, Kelvin presets, coalescing, cancel, automatic reconnection, editor, offline and failure paths passed');
   await page.close();

@@ -113,3 +113,7 @@ In a placement tool, tapping a different room selects it without placing anythin
 ### Switch visibility (alpha.19)
 
 Open a whole-device marker and choose **Configure sensors**. The separate Switches section controls which registered switch members appear in the device popup and automatically discovered controls. Uncheck to hide and save, or recheck to restore. Independently assigned switches remain available in their own controls. Existing sensor preferences are preserved. This changes display preferences only, not switch power or Home Assistant configuration.
+
+### Device controls and layout usability (alpha.20)
+
+The floor plan cog is always visible to eligible administrators. Opening it enters edit mode; use Done after saving or cancelling. Search above the placement dropdown to narrow assigned and unassigned entity/device names. Tap the room first, select the matching result, and tap to place. Whole-device status contains supported climate and dehumidifier controls before readings. Configure sensors includes per-entity power protection; the device panel's Power protection cog manages all assigned controls. Protection is persisted independently of marker visibility and blocks NEXUS power commands, including climate HVAC off, across this dashboard. It is not a Home Assistant permission.

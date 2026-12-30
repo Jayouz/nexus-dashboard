@@ -56,3 +56,7 @@ The installed dashboard keeps the original eight tabs. Bridge contains the combi
 Use **Arrange mobile** on narrow screens to reorder the Bridge panels and navigation tabs. The settings are stored in the current browser per dashboard path, not in Home Assistant.
 
 Tap a device status popup to command assigned switches directly. A placed whole registered device supplies its visible, enabled switch, climate and humidifier entity members to the related page, without changing persisted individual mappings. Individual explicit assignments take precedence. Climate controls display actual advertised HVAC, fan, preset, swing and target settings; humidifier and dehumidifier entities use on/off, supported humidity ranges and modes. No unsupported or unavailable device command is sent. If an integration only exposes a switch, it has power controls only. Colour changes commit on native input or inline RGB slider movement, with a short debounce. Presets are also available.
+
+## Select all lights (alpha.20)
+
+Select all lights in a multi-light room to control available assigned lights together. Only controls supported by every available member appear; temperature bounds and effects are intersected. Mixed reported values are shown as unknown rather than a single device's reading. Unavailable lights are skipped. Selecting one light or changing room returns to individual control. Arrange mobile is now visible at every size and preferences apply when the dashboard is at most 850px wide.

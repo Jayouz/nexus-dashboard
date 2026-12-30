@@ -157,3 +157,20 @@ test('hidden whole-device switches are not automatically discovered but remain i
  assert.deepEqual(json(L.controlConfig(c,r,h).devices),{Kitchen:['switch.explicit','switch.visible']});
  assert.equal(h.states['switch.hidden'].state,'on');
 });
+
+test('select all uses shared capabilities and skips unavailable lights without targeting another room',()=>{
+ const h={...hass,states:{...hass.states,'light.second':{...normal,attributes:{...normal.attributes,rgb_color:[1,2,3]}}}};
+ const c={lights:{Kitchen:['light.desk','light.second','light.dead'],Office:'light.simple'}};
+ const g=L.groupInfo(h,c,'Kitchen');assert.equal(g.color,true);assert.equal(g.rgb,null);
+ assert.deepEqual(json(L.groupRequest(h,c,'Kitchen','color','#123456',true)).target.entity_id,['light.desk','light.second']);
+ assert.equal(L.groupRequest(h,c,'Kitchen','off',true,true).skipped,1);
+ c.lights.Kitchen.push('light.simple');assert.equal(L.groupInfo(h,c,'Kitchen').dim,false);assert.equal(L.groupRequest(h,c,'Kitchen','brightness',50,true),null);
+});
+test('power protection denies switch, humidifier and HVAC off commands but permits climate adjustment',()=>{
+ const h={...hass,states:{...hass.states,'climate.ac':{state:'cool',attributes:{hvac_modes:['off','cool'],supported_features:1,min_temp:16,max_temp:30,target_temp_step:1,temperature:22}},'humidifier.dry':{state:'on'}}};
+ const c={devices:{Kitchen:['switch.test','climate.ac','humidifier.dry']},power_hidden:['switch.test','climate.ac','humidifier.dry','invalid']};
+ assert.deepEqual(json(L.hiddenPower(c)),['climate.ac','humidifier.dry','switch.test']);
+ for(const id of ['switch.test','humidifier.dry'])for(const action of ['on','off'])assert.equal(L.deviceRequest(h,c,'Kitchen',id,action,null,true),null);
+ assert.equal(L.deviceRequest(h,c,'Kitchen','climate.ac','hvac','off',true),null);
+ assert.equal(L.deviceRequest(h,c,'Kitchen','climate.ac','target',23,true).service,'set_temperature');
+});

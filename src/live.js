@@ -123,9 +123,11 @@ const NexusLive = (() => {
     const sensor=config?.device_power?.[zone]?.[id];if(!sensor||!sensorIds(config,zone).includes(sensor))return null;
     const e=sensorInfo(hass,sensor);return e?.kind==='power'?e:{...e,value:'Unavailable'};
   }
+  const hiddenPower=c=>Array.isArray(c?.power_hidden)?[...new Set(c.power_hidden.filter(NexusCore.deviceId))].sort():[];
+  const powerHidden=(c,id)=>hiddenPower(c).includes(id);
   function deviceRequest(hass,config,zone,id,action,value,armed){
     if(!armed||typeof hass?.callService!=='function'||hass.connected===false||!deviceIds(config,zone).includes(id))return null;
-    const e=deviceInfo(hass,id);if(!e?.available)return null;
+    const e=deviceInfo(hass,id);if(!e?.available||powerHidden(config,id)&&(["on","off"].includes(action)||action==="hvac"&&value==="off"))return null;
     const validTemp=v=>typeof v==='number'&&Number.isFinite(v)&&v>=e.min-1e-8&&v<=e.max+1e-8&&Math.abs((v-e.min)/e.step-Math.round((v-e.min)/e.step))<1e-6;
     let service,data={};
     if(['switch','humidifier'].includes(e.domain)&&['on','off'].includes(action))service=action==='on'?'turn_on':'turn_off';
@@ -161,6 +163,18 @@ const NexusLive = (() => {
     }
     return {domain:'light',service,data,target:{entity_id:id}};
   }
+  function groupInfo(hass,config,zone){
+    const lights=ids(config,zone).map(id=>info(hass,id)).filter(e=>e?.available);
+    if(!lights.length)return null;
+    const first=lights[0],same=key=>lights.every(e=>JSON.stringify(e[key])===JSON.stringify(first[key]))?first[key]:null;
+    return {...first,id:'all',name:'All room lights',state:same('state')??'mixed',dim:lights.every(e=>e.dim),color:lights.every(e=>e.color),temperature:lights.every(e=>e.temperature),minKelvin:Math.max(...lights.map(e=>e.minKelvin)),maxKelvin:Math.min(...lights.map(e=>e.maxKelvin)),effects:first.effects.filter(v=>lights.every(e=>e.effects.includes(v))),brightness:same('brightness'),kelvin:same('kelvin'),rgb:same('rgb'),effect:same('effect'),targets:lights.map(e=>e.id)};
+  }
+  function groupRequest(hass,config,zone,action,value,armed){
+    const g=groupInfo(hass,config,zone);if(!g)return null;
+    const requests=g.targets.map(id=>request(hass,config,zone,action,value,armed,id));
+    if(requests.some(r=>!r))return null;
+    return {...requests[0],target:{entity_id:g.targets},skipped:ids(config,zone).length-g.targets.length};
+  }
   function roomRequest(hass,config,zone,action,armed){
     if(!armed||!['on','off'].includes(action)||typeof hass?.callService!=='function'||hass.connected===false)return null;
     const all=ids(config,zone),available=all.filter(id=>info(hass,id)?.available);
@@ -195,6 +209,6 @@ const NexusLive = (() => {
     if(available&&control?.domain==='climate'){if(control.current!==null)details.push(['Current temperature',control.current+' '+control.unit]);if(control.target!==null)details.push(['Target',control.target+' '+control.unit]);if(control.action)details.push(['Operating',control.action]);}
     return {id,name:name(hass,id),available,value,details};
   }
-  return {name,label,controlConfig,registry,loadRegistry,hardwareReadings,entityReading,zones,lightId,ids,mappings,choices,info,request,roomRequest,presets,glow,roomGlow,sensorIds,sensorMappings,sensorInfo,sensorChoices,contactInfo,deviceIds,deviceMappings,deviceInfo,deviceChoices,powerMappings,powerInfo,deviceRequest};
+  return {hiddenPower,powerHidden,groupInfo,groupRequest,name,label,controlConfig,registry,loadRegistry,hardwareReadings,entityReading,zones,lightId,ids,mappings,choices,info,request,roomRequest,presets,glow,roomGlow,sensorIds,sensorMappings,sensorInfo,sensorChoices,contactInfo,deviceIds,deviceMappings,deviceInfo,deviceChoices,powerMappings,powerInfo,deviceRequest};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=NexusLive;

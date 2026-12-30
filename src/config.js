@@ -16,7 +16,7 @@ const NexusConfig = (() => {
     for(const f of layout.features??[])if(f.sensor&&!(sensors[f.room]??[]).includes(f.sensor))delete f.sensor;
     return layout;
   }
-  const normalize=c=>{const lights=NexusLive.mappings(c),sensors=NexusLive.sensorMappings(c),devices=NexusLive.deviceMappings(c);return {layout:pruneMarkers(NexusCore.layout(c),lights,sensors,devices),lights,sensors,devices,device_power:NexusLive.powerMappings(c),read_only_entities:monitor(c)}};
+  const normalize=c=>{const lights=NexusLive.mappings(c),sensors=NexusLive.sensorMappings(c),devices=NexusLive.deviceMappings(c);return {layout:pruneMarkers(NexusCore.layout(c),lights,sensors,devices),lights,sensors,devices,device_power:NexusLive.powerMappings(c),power_hidden:NexusLive.hiddenPower(c),read_only_entities:monitor(c)}};
   const markerKinds={
     light:{field:'markers',idKey:'entity_id',mapping:'lights',ids:NexusLive.ids,normalize:NexusLive.mappings},
     sensor:{field:'sensor_markers',idKey:'entity_id',mapping:'sensors',ids:NexusLive.sensorIds,normalize:NexusLive.sensorMappings},
@@ -77,13 +77,14 @@ const NexusConfig = (() => {
     const next=JSON.parse(JSON.stringify(raw)),c=cardIn(next,at);
     if(kind==='monitor')c.read_only_entities=monitor(settings);
     else if(kind==='lighting')c.lights=NexusLive.mappings({...c,lights:settings.lights});
+    else if(kind==='power')c.power_hidden=NexusLive.hiddenPower(settings);
     else if(kind==='hardware'){
       // Only this existing marker's sensor and switch visibility is updated; no geometry or entity assignments.
       const layout=NexusCore.layout(c),draft=NexusCore.layout(settings);
       const m=(layout.hardware_markers??[]).find(m=>m.device_id===zone),selected=(draft.hardware_markers??[]).find(m=>m.device_id===zone);
       if(!m||!selected||m.room!==selected.room)throw Error('Device marker no longer exists in this room.');
       for(const key of ['hidden_sensors','hidden_switches']){if(selected[key]?.length)m[key]=[...selected[key]];else delete m[key];}
-      c.layout=layout;
+      c.layout=layout;c.power_hidden=NexusLive.hiddenPower(settings);
     }
     else if(kind==='layout'){
       const layout=NexusCore.layout(settings);

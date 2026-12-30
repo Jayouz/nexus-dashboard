@@ -1,3 +1,12 @@
+## v0.2.0-alpha.20 — Device controls and mobile usability (unpublished)
+
+- Always expose Arrange mobile and apply compact ordering up to 850px dashboard width.
+- Put dedicated power toggles before device readings; preserve per-marker visibility and add dashboard-wide per-entity power protection.
+- Show climate and dehumidifier controls directly in device status, including advertised fan, mode, thermostat and humidity controls.
+- Select all room lights for power and shared supported adjustments; skip unavailable lights and never target another room.
+- Keep the floor plan configuration cog visible to administrators and add searchable placement choices.
+- Power protection affects NEXUS commands only, not Home Assistant permissions or automations.
+
 ## v0.2.0-alpha.19 — Switch visibility (unpublished)
 
 - Configure sensors now includes separate sensor and switch sections for placed whole devices.

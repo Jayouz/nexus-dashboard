@@ -68,7 +68,17 @@ test('hidden device sensors affect grouped popup readings, not direct inspection
  card.setConfig(config);card.hass={states:{'sensor.battery':{state:'89',attributes:{unit_of_measurement:'%'}},'binary_sensor.motion':{state:'on',attributes:{device_class:'motion'}},'switch.plug':{state:'on'}},callService(){throw Error('No command should be sent')}};
  card.hardwareRegistry=[{id:'hub',name:'Hub',entities:['sensor.battery','binary_sensor.motion','switch.plug']}];
  card.openInspection('Living room','hub','hardware');
- assert.doesNotMatch(card.inspectionContent(),/89 %|binary_sensor.motion/);assert.match(card.inspectionContent(),/switch.plug/);assert.match(card.inspectionContent(),/Switch on/);
+ assert.doesNotMatch(card.inspectionContent(),/89 %|binary_sensor.motion/);assert.match(card.inspectionContent(),/switch.plug/);assert.match(card.inspectionContent(),/Switch off/);
  card.closeInspection();card.openInspection('Living room','binary_sensor.motion','sensor');assert.match(card.inspectionContent(),/Detected/);
  assert.doesNotMatch(card.inspectionContent(),/89 %/);card.closeInspection();card.disconnectedCallback();
+});
+
+test('popup controls target inspected device and global power protection guards every command path',async()=>{
+ const {card}=setup(),calls=[];
+ card.setConfig({type:'custom:nexus-dashboard',devices:{Kitchen:['switch.p','climate.ac','humidifier.dry']},power_hidden:['switch.p','climate.ac']});
+ card.hass={connected:true,states:{'switch.p':{state:'on'},'climate.ac':{state:'cool',attributes:{supported_features:9,hvac_modes:['off','cool'],min_temp:16,max_temp:30,target_temp_step:1,temperature:22,fan_modes:['low','high'],fan_mode:'low'}},'humidifier.dry':{state:'on',attributes:{humidity:55,min_humidity:30,max_humidity:80,target_humidity_step:5}}},callService(...args){calls.push(args)}};
+ card.openInspection('Kitchen','switch.p','device');assert.match(card.inspectionContent(),/Power protected/);assert.doesNotMatch(card.inspectionContent(),/data-act="inspect-switch"/);await card.inspectSwitch('switch.p','off');assert.equal(calls.length,0);
+ card.closeInspection();card.openInspection('Kitchen','climate.ac','device');assert.match(card.inspectionContent(),/Fan speed/);assert.doesNotMatch(card.inspectionContent(),/Open controls|value="off"/);await card.sendDevice('hvac','off','climate.ac');assert.equal(calls.length,0);await card.sendDevice('fan','high','climate.ac');assert.equal(calls[0][3].entity_id,'climate.ac');
+ card.closeInspection();card.openInspection('Kitchen','humidifier.dry','device');await card.sendDevice('humidity',-1,'humidifier.dry');assert.equal(calls[1][2].humidity,50);assert.equal(calls[1][3].entity_id,'humidifier.dry');card.closeInspection();
+ card.deviceZone='Kitchen';card.deviceId='switch.p';await card.sendDevice('off');assert.equal(calls.length,2);card.disconnectedCallback();
 });

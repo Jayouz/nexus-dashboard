@@ -21,7 +21,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
    const card=document.querySelector('nexus-dashboard');card.setConfig(window.raw.views[0].cards[0]);card.hass=window.mock;
   });
   const c=page.locator('nexus-dashboard');
-  assert.equal(await c.locator('.cog').count(),0);
+  assert.equal(await c.locator('.cog').count(),1);
   await c.getByRole('button',{name:'Edit dashboard'}).click();
   assert.equal(await c.getByText('Edit mode',{exact:true}).count(),1);
   assert.equal(await c.getByRole('button',{name:'Turn on',exact:true}).isDisabled(),true);
@@ -153,7 +153,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await tool('device');await dg.locator('[data-graph=device]').selectOption('switch.plug');await tap(1,1);
   await dg.getByText('Device marker placed in draft.').waitFor();
   await dg.locator('[data-graph=device]').selectOption('climate.heat');await tap(3,3);
-  await tool('hardware');await dg.locator('[data-graph=hardware]').selectOption('motion-hub');await tap(3.5,.5);
+  await tool('hardware');await dg.locator('[data-placement-search=hardware]').fill('Multi sensor');assert.equal(await dg.locator('[data-graph=hardware] option[value=plug-hub]').count(),0);await dg.locator('[data-graph=hardware]').selectOption('motion-hub');await tap(3.5,.5);
   await dg.getByText('Whole device marker placed in draft.').waitFor();
   await dg.locator('[data-graph=room]').selectOption('Kitchen');
   await tool('light');await dg.locator('[data-graph=light]').selectOption('light.extra');
@@ -357,12 +357,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.equal(await page.evaluate(()=>window.deviceCalls.length),0);
   // Switch visibility is independent of the switch state and the sensor preferences.
   await stats.getByText('Status LED',{exact:true}).first().waitFor();
-  assert.equal(await stats.locator('[data-act=inspect-switch][data-value="switch.status_led"]').count(),2);
+  assert.equal(await stats.locator('[data-act=inspect-switch][data-value="switch.status_led"]').count(),1);
   const switchWrites=await page.evaluate(()=>window.writes.length);
   await stats.getByRole('button',{name:'Configure sensors'}).click();
   await settings.getByRole('checkbox',{name:'Show Status LED',exact:true}).uncheck();
   await settings.getByRole('button',{name:'Cancel',exact:true}).click();
-  assert.equal(await stats.locator('[data-act=inspect-switch][data-value="switch.status_led"]').count(),2);
+  assert.equal(await stats.locator('[data-act=inspect-switch][data-value="switch.status_led"]').count(),1);
   assert.equal(await page.evaluate(()=>window.writes.length),switchWrites);
   await stats.getByRole('button',{name:'Configure sensors'}).click();
   await settings.getByRole('checkbox',{name:'Show Status LED',exact:true}).uncheck();
@@ -386,6 +386,17 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await settings.getByRole('button',{name:'Save configuration'}).click();
   await stats.locator('[data-act=inspect-switch][data-value="switch.status_led"]').first().waitFor();
   assert.equal(await page.evaluate(()=>!!window.raw.views[0].cards[0].layout.hardware_markers[0].hidden_switches),false);
+  await stats.getByRole('button',{name:'Configure sensors'}).click();
+  await settings.locator('[data-hide-power="switch.status_led"]').check();
+  await settings.getByRole('button',{name:'Save configuration'}).click();
+  await stats.getByText('Power protected',{exact:true}).waitFor();
+  assert.equal(await stats.locator('[data-act=inspect-switch][data-value="switch.status_led"]').count(),0);
+  assert.deepEqual(await page.evaluate(()=>window.raw.views[0].cards[0].power_hidden),['switch.status_led']);
+  await stats.getByRole('button',{name:'Configure sensors'}).click();
+  await settings.locator('[data-hide-power="switch.status_led"]').uncheck();
+  await settings.getByRole('button',{name:'Save configuration'}).click();
+  await stats.locator('[data-act=inspect-switch][data-value="switch.status_led"]').waitFor();
+
   assert.equal(await page.evaluate(()=>window.deviceCalls.length),0);
 
   await stats.getByRole('button',{name:'Close',exact:true}).click();
@@ -400,7 +411,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/window-sensors-'+width+'.png',fullPage:true});
   await page.evaluate(()=>{window.mock.states['binary_sensor.window'].state='unavailable';document.querySelector('nexus-dashboard').hass={...window.mock}});
   assert.equal(await c.locator('[data-map-sensor="binary_sensor.window"]').innerText(),'Unavailable');
-  assert.equal(await c.locator('.cog').count(),0);
+  assert.equal(await c.locator('.cog').count(),1);
   assert.equal(await page.evaluate(()=>window.deviceCalls.length),0);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   // Recreate the card from persisted server config; no browser-local override.
@@ -486,19 +497,20 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await page.evaluate(()=>{window.mock.states['switch.plug'].state='on';window.mock.states['sensor.power'].state='28';document.querySelector('nexus-dashboard').hass={...window.mock}});
   assert.equal(await devices.getByText('28 W',{exact:true}).count(),1);
   await c.locator('[data-act=map-control][data-value="climate.heat"]').click();
-  assert.equal(await devices.getByText('19.5 °C',{exact:true}).count(),1);
-  assert.equal(await devices.getByText('20 °C',{exact:true}).count(),1);
-  await devices.getByRole('button',{name:'Target temperature increase'}).click();
+  const climatePopup=stats.locator('[data-inspect-device="climate.heat"]');
+  assert.equal(await climatePopup.getByText('19.5 °C',{exact:true}).count(),1);
+  assert.equal(await climatePopup.getByText('20 °C',{exact:true}).count(),1);
+  await climatePopup.getByRole('button',{name:'Target temperature increase'}).click();
   await page.waitForFunction(()=>window.deviceCalls.length===2&&!document.querySelector('nexus-dashboard').pending);
   assert.deepEqual(await page.evaluate(()=>window.deviceCalls[1]),['climate','set_temperature',{temperature:20.5},{entity_id:'climate.heat'}]);
   await page.evaluate(()=>{window.mock.states['climate.heat'].attributes.temperature=20.5;document.querySelector('nexus-dashboard').hass={...window.mock}});
-  assert.equal(await devices.getByText('20.5 °C',{exact:true}).count(),1);
+  assert.equal(await climatePopup.getByText('20.5 °C',{exact:true}).count(),1);
   if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/switch-heating-'+width+'.png',fullPage:true});
-  await devices.getByRole('combobox',{name:'HVAC mode'}).selectOption('off');
+  await climatePopup.getByRole('combobox',{name:'HVAC mode'}).selectOption('off');
   await page.waitForFunction(()=>window.deviceCalls.length===3&&!document.querySelector('nexus-dashboard').pending);
   assert.deepEqual(await page.evaluate(()=>window.deviceCalls[2]),['climate','set_hvac_mode',{hvac_mode:'off'},{entity_id:'climate.heat'}]);
   await page.evaluate(()=>{document.querySelector('nexus-dashboard').hass={...window.mock,connected:false}});
-  assert.equal(await devices.getByRole('combobox',{name:'HVAC mode'}).isDisabled(),true);
+  assert.equal(await climatePopup.getByRole('combobox',{name:'HVAC mode'}).isDisabled(),true);
   assert.equal(await c.getByText('Home Assistant offline',{exact:true}).count(),1);
   assert.equal(await page.evaluate(()=>window.deviceCalls.length),3);
   await page.evaluate(()=>{document.querySelector('nexus-dashboard').hass={...window.mock,user:{is_admin:false}}});
