@@ -68,7 +68,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   const settings=c.getByRole('dialog',{name:'Dashboard settings'});
   if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/dashboard-settings-'+width+'.png'});
   await settings.getByRole('button',{name:'Hide AI',exact:true}).click();
-  await settings.getByRole('button',{name:'Hide Floor plan',exact:true}).click();
+  await settings.getByRole('button',{name:'Hide Floor plan on desktop',exact:true}).click();
+  assert.equal(await settings.getByRole('button',{name:'Show Floor plan',exact:true}).count(),1);
   await settings.getByRole('button',{name:'Lighting full width',exact:true}).click();
   await settings.getByRole('button',{name:'Move Lighting up on desktop',exact:true}).click();
   await settings.getByRole('button',{name:'Icons only',exact:true}).click();

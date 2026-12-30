@@ -501,6 +501,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   const climatePopup=stats.locator('[data-inspect-device="climate.heat"]');
   assert.equal(await climatePopup.getByText('19.5 °C',{exact:true}).count(),1);
   assert.equal(await climatePopup.getByText('20 °C',{exact:true}).count(),1);
+  assert.equal(await climatePopup.locator('[data-target-deck]').getAttribute('data-thermal-mode'),'heat');
+  assert.ok(await climatePopup.locator('[data-target-deck]').evaluate(el=>{const a=el.getBoundingClientRect(),d=el.querySelector('.setpoint-dial').getBoundingClientRect();return Math.abs((a.left+a.width/2)-(d.left+d.width/2))<2}));
+  await page.evaluate(()=>{window.mock.states['climate.heat'].state='cool';window.mock.states['climate.heat'].attributes.hvac_modes=['off','heat','cool','dry','fan_only'];document.querySelector('nexus-dashboard').hass={...window.mock}});
+  assert.equal(await climatePopup.locator('[data-target-deck]').getAttribute('data-thermal-mode'),'cool');
+  await page.evaluate(()=>{window.mock.states['climate.heat'].state='heat';document.querySelector('nexus-dashboard').hass={...window.mock}});
+
   await climatePopup.getByRole('button',{name:'Target temperature increase'}).click();
   await page.waitForFunction(()=>window.deviceCalls.length===2&&!document.querySelector('nexus-dashboard').pending);
   assert.deepEqual(await page.evaluate(()=>window.deviceCalls[1]),['climate','set_temperature',{temperature:20.5},{entity_id:'climate.heat'}]);
@@ -553,6 +559,24 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await appearance.waitFor({state:'hidden'});
   assert.deepEqual(await page.evaluate(()=>window.raw.views[0].cards[0].device_appearance),{});
   await c.getByRole('button',{name:'Done',exact:true}).click();
+  assert.equal(await page.evaluate(()=>window.deviceCalls.length),3);
+  // Direct device appearance and power-link shortcuts; a sensor without device class is accepted by watts.
+  await c.locator('.device-controls').getByRole('button',{name:'Edit device name and icon'}).click();
+  await appearance.locator('[data-appearance-device]').waitFor();
+  assert.equal(await appearance.locator('[data-appearance-device]').evaluate(el=>el.value),'switch.plug');
+  await appearance.getByRole('button',{name:'Cancel',exact:true}).click();
+  await c.getByRole('button',{name:'Done',exact:true}).click();
+  await page.evaluate(()=>{window.mock.states['sensor.alt_power']={state:'42',attributes:{friendly_name:'Alternate meter',unit_of_measurement:'W'}};window.mock.states['sensor.alt_energy']={state:'2',attributes:{friendly_name:'Energy total',unit_of_measurement:'kWh'}};document.querySelector('nexus-dashboard').hass={...window.mock}});
+  await c.locator('.device-controls').getByRole('button',{name:'Change power sensor'}).click();
+  const link=c.getByRole('dialog',{name:'Link power sensor'});
+  await link.locator('[data-direct-power]').waitFor();
+  assert.equal(await link.locator('option[value="sensor.alt_energy"]').count(),0);
+  await link.locator('[data-direct-power]').selectOption('sensor.alt_power');
+  await link.getByRole('button',{name:'Save configuration'}).click();
+  await link.waitFor({state:'hidden'});
+  assert.deepEqual(await page.evaluate(()=>window.raw.views[0].cards[0].power_sensor_links),{'switch.plug':'sensor.alt_power'});
+  await c.getByRole('button',{name:'Done',exact:true}).click();
+  assert.equal(await c.locator('.device-controls').getByText('42 W',{exact:true}).count(),1);
   assert.equal(await page.evaluate(()=>window.deviceCalls.length),3);
   await page.evaluate(()=>{document.querySelector('nexus-dashboard').hass={...window.mock,user:{is_admin:false}}});
   assert.equal(await c.getByRole('button',{name:'Edit dashboard'}).count(),0);

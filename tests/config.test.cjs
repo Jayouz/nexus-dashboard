@@ -253,3 +253,13 @@ test('device appearance validates overrides, uses safe keys, and preserves actua
  const before=clone(actual.device_appearance);const snapshot=await C.load(f.h,path);await C.save(f.h,path,snapshot,{...snapshot.settings,power_hidden:['switch.p']},'power','');
  assert.deepEqual(f.raw().views[0].cards[0].device_appearance,before);
 });
+test('direct power link saves only the selected switch reading without changing assignments or other links',async()=>{
+ const f=fixture();f.raw().views[0].cards[0].power_sensor_links={'switch.other':'sensor.other'};
+ const snapshot=await C.load(f.h,path),draft=clone(snapshot.settings);
+ draft.power_sensor_links={'switch.p':'sensor.watts','switch.other':'sensor.bad','light.x':'sensor.bad'};
+ await C.save(f.h,path,snapshot,draft,'power-link','switch.p');
+ const card=f.raw().views[0].cards[0];
+ assert.deepEqual(card.power_sensor_links,{'switch.other':'sensor.other','switch.p':'sensor.watts'});
+ assert.equal(card.devices,undefined);assert.equal(card.sensors,undefined);
+ assert.deepEqual(card.lights,{Kitchen:'light.kitchen'});
+});

@@ -119,12 +119,17 @@ const NexusLive = (() => {
       if(Object.keys(links).length)out[zone]=links;
     }return out;
   }
+  // Some integrations report watts without a device_class. Never treat energy (Wh/kWh) as power.
+  const isPowerSensor=(hass,id)=>typeof id==='string'&&id.startsWith('sensor.')&&NexusCore.sensorId(id)&&(hass?.states?.[id]?.attributes?.device_class==='power'||(!hass?.states?.[id]?.attributes?.device_class&&['W','kW','mW','MW'].includes(hass?.states?.[id]?.attributes?.unit_of_measurement)));
+  const powerLinks=c=>Object.fromEntries(Object.entries(c?.power_sensor_links??{}).filter(([id,sensor])=>NexusCore.switchId(id)&&typeof sensor==='string'&&sensor.startsWith('sensor.')&&NexusCore.sensorId(sensor)).sort(([a],[b])=>a.localeCompare(b)));
   function powerInfo(hass,config,zone,id,registry){
+    const direct=powerLinks(config)[id];
+    if(direct){const e=sensorInfo(hass,direct);return {...e,value:isPowerSensor(hass,direct)?e.value:'Unavailable',source:'manual'};}
     const explicit=config?.device_power?.[zone]?.[id];
-    if(explicit&&sensorIds(config,zone).includes(explicit)){const e=sensorInfo(hass,explicit);return e?.kind==='power'?{...e,source:'manual'}:{...e,value:'Unavailable',source:'manual'};}
+    if(explicit&&sensorIds(config,zone).includes(explicit)){const e=sensorInfo(hass,explicit);return isPowerSensor(hass,explicit)?{...e,source:'manual'}:{...e,value:'Unavailable',source:'manual'};}
     const device=registry?.find(d=>d.entities.includes(id));
-    if(!device||device.entities.filter(v=>v.startsWith('switch.')).length!==1)return null;
-    const candidates=device.entities.filter(v=>v.startsWith('sensor.')&&sensorInfo(hass,v)?.kind==='power');
+    if(!device||(device.controlSwitches??device.entities.filter(v=>v.startsWith('switch.'))).length!==1||device.controlSwitches&&!device.controlSwitches.includes(id))return null;
+    const candidates=device.entities.filter(v=>isPowerSensor(hass,v));
     if(candidates.length!==1)return null;
     return {...sensorInfo(hass,candidates[0]),source:'registry'};
   }
@@ -200,9 +205,9 @@ const NexusLive = (() => {
   function registry(devices,entities){
     if(!Array.isArray(devices)||!Array.isArray(entities))throw Error('Device registry response unavailable.');
     const byId=new Map();
-    for(const d of devices)if(NexusCore.hardwareId(d?.id)&&!d.disabled_by)byId.set(d.id,{id:d.id,name:String(d.name_by_user||d.name||d.id),model:[d.manufacturer,d.model].filter(v=>typeof v==='string'&&v).join(' '),entities:[]});
+    for(const d of devices)if(NexusCore.hardwareId(d?.id)&&!d.disabled_by)byId.set(d.id,{id:d.id,name:String(d.name_by_user||d.name||d.id),model:[d.manufacturer,d.model].filter(v=>typeof v==='string'&&v).join(' '),entities:[],controlSwitches:[]});
     for(const e of entities)if(e&&!e.disabled_by&&!e.hidden_by&&typeof e.entity_id==='string'&&/^[a-z0-9_]+\.[a-z0-9_]+$/.test(e.entity_id)&&byId.has(e.device_id)){
-      const list=byId.get(e.device_id).entities;if(!list.includes(e.entity_id))list.push(e.entity_id);
+      const list=byId.get(e.device_id).entities;if(!list.includes(e.entity_id))list.push(e.entity_id);const device=byId.get(e.device_id);if(e.entity_id.startsWith('switch.')&&!e.entity_category&&!device.controlSwitches.includes(e.entity_id))device.controlSwitches.push(e.entity_id);
     }
     return [...byId.values()].sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
   }
@@ -224,6 +229,6 @@ const NexusLive = (() => {
     if(available&&control?.domain==='climate'){if(control.current!==null)details.push(['Current temperature',control.current+' '+control.unit]);if(control.target!==null)details.push(['Target',control.target+' '+control.unit]);if(control.action)details.push(['Operating',control.action]);}
     return {id,name:name(hass,id),available,value,details};
   }
-  return {iconType,hiddenPower,powerHidden,groupInfo,groupRequest,name,label,controlConfig,registry,loadRegistry,hardwareReadings,entityReading,zones,lightId,ids,mappings,choices,info,request,roomRequest,presets,glow,roomGlow,sensorIds,sensorMappings,sensorInfo,sensorChoices,contactInfo,deviceIds,deviceMappings,deviceInfo,deviceChoices,powerMappings,powerInfo,deviceRequest};
+  return {isPowerSensor,powerLinks,iconType,hiddenPower,powerHidden,groupInfo,groupRequest,name,label,controlConfig,registry,loadRegistry,hardwareReadings,entityReading,zones,lightId,ids,mappings,choices,info,request,roomRequest,presets,glow,roomGlow,sensorIds,sensorMappings,sensorInfo,sensorChoices,contactInfo,deviceIds,deviceMappings,deviceInfo,deviceChoices,powerMappings,powerInfo,deviceRequest};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=NexusLive;

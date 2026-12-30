@@ -189,3 +189,13 @@ test('icons distinguish device and sensor types using reported capabilities and 
  const h={states:{'switch.p':{state:'on'},'sensor.p':{state:'15',attributes:{device_class:'power'}},'climate.ac':{attributes:{hvac_modes:['cool','heat']}},'climate.heat':{attributes:{hvac_modes:['heat']}},'humidifier.dry':{attributes:{device_class:'dehumidifier'}},'binary_sensor.window':{attributes:{device_class:'window'}},'sensor.rh':{attributes:{device_class:'humidity'}}}},reg=[{id:'plug',entities:['switch.p','sensor.p']}];
  for(const [id,type] of [['plug','plug'],['switch.p','plug'],['climate.ac','ac'],['climate.heat','thermostat'],['humidifier.dry','dehumidifier'],['binary_sensor.window','contact'],['sensor.rh','humidity'],['light.strip','light']])assert.equal(L.iconType(h,id,reg),type);
 });
+test('power discovery supports watts without device class and excludes diagnostic switches, but never guesses ambiguous outlets',()=>{
+ const h={states:{'switch.p':{state:'on'},'switch.led':{state:'on'},'sensor.watts':{state:'23',attributes:{unit_of_measurement:'W'}},'sensor.energy':{state:'8',attributes:{unit_of_measurement:'kWh'}},'sensor.manual':{state:'17',attributes:{unit_of_measurement:'kW'}}}};
+ const c={devices:{Kitchen:'switch.p'}},reg=L.registry([{id:'plug',name:'Plug'}],[{device_id:'plug',entity_id:'switch.p'},{device_id:'plug',entity_id:'switch.led',entity_category:'config'},{device_id:'plug',entity_id:'sensor.watts'},{device_id:'plug',entity_id:'sensor.energy'}]);
+ assert.equal(L.powerInfo(h,c,'Kitchen','switch.p',reg).value,'23 W');
+ assert.equal(L.powerInfo(h,c,'Kitchen','switch.led',reg),null);
+ assert.equal(L.isPowerSensor(h,'sensor.energy'),false);
+ assert.equal(L.powerInfo(h,{...c,power_sensor_links:{'switch.p':'sensor.manual'}},'Kitchen','switch.p',null).value,'17 kW');
+ assert.equal(L.powerInfo(h,{...c,power_sensor_links:{'switch.p':'sensor.energy'}},'Kitchen','switch.p',reg).value,'Unavailable');
+ assert.equal(L.powerInfo(h,{...c,power_sensor_links:{'switch.p':'sensor.missing'}},'Kitchen','switch.p',reg).value,'Unavailable');
+});

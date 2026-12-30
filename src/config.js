@@ -26,7 +26,7 @@ const NexusConfig = (() => {
     for(const f of layout.features??[])if(f.sensor&&!(sensors[f.room]??[]).includes(f.sensor))delete f.sensor;
     return layout;
   }
-  const normalize=c=>{const lights=NexusLive.mappings(c),sensors=NexusLive.sensorMappings(c),devices=NexusLive.deviceMappings(c);return {layout:pruneMarkers(NexusCore.layout(c),lights,sensors,devices),lights,sensors,devices,device_power:NexusLive.powerMappings(c),power_hidden:NexusLive.hiddenPower(c),device_appearance:appearance(c),read_only_entities:monitor(c)}};
+  const normalize=c=>{const lights=NexusLive.mappings(c),sensors=NexusLive.sensorMappings(c),devices=NexusLive.deviceMappings(c);return {layout:pruneMarkers(NexusCore.layout(c),lights,sensors,devices),lights,sensors,devices,device_power:NexusLive.powerMappings(c),power_sensor_links:NexusLive.powerLinks(c),power_hidden:NexusLive.hiddenPower(c),device_appearance:appearance(c),read_only_entities:monitor(c)}};
   const markerKinds={
     light:{field:'markers',idKey:'entity_id',mapping:'lights',ids:NexusLive.ids,normalize:NexusLive.mappings},
     sensor:{field:'sensor_markers',idKey:'entity_id',mapping:'sensors',ids:NexusLive.sensorIds,normalize:NexusLive.sensorMappings},
@@ -88,6 +88,7 @@ const NexusConfig = (() => {
     if(kind==='appearance')c.device_appearance=appearance(settings);
     else if(kind==='monitor')c.read_only_entities=monitor(settings);
     else if(kind==='lighting')c.lights=NexusLive.mappings({...c,lights:settings.lights});
+    else if(kind==='power-link'){const links=NexusLive.powerLinks(c),draft=NexusLive.powerLinks(settings);if(!NexusCore.switchId(zone))throw Error('Invalid switch.');if(draft[zone])links[zone]=draft[zone];else delete links[zone];c.power_sensor_links=links;}
     else if(kind==='power')c.power_hidden=NexusLive.hiddenPower(settings);
     else if(kind==='hardware'){
       // Only this existing marker's sensor and switch visibility is updated; no geometry or entity assignments.

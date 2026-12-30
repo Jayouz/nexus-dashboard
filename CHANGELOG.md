@@ -1,4 +1,13 @@
-## v0.2.0-alpha.22 — Dashboard personalisation (unpublished)
+## v0.2.0-alpha.23 — Live-test usability fixes (unpublished)
+
+- Put shared device name and icon configuration first in Settings; add direct shortcuts on light and device controls and floor-plan device status.
+- Add visibility buttons alongside desktop panel ordering and sizing. Visibility remains shared across screen sizes within the browser.
+- Recognise power sensors reporting W, kW or mW even if no device class is supplied; exclude registry configuration/diagnostic switches when identifying a unique outlet.
+- Add an administrator-only manual power link on the Power tab; works for placed whole devices without separate sensor assignment, with read-only links and no device commands.
+- Centre thermostat setpoints and distinguish heat, cooling, auto, dry, fan and off modes using colour and text.
+- Preserve existing layout, device and power protection configuration.
+
+## v0.2.0-alpha.22 — Dashboard personalisation
 
 - Settings centre: navigation position, tab order and visibility; compact icon-only and sticky navigation options.
 - Independently reorder Bridge panels on desktop and mobile. Desktop panels support half/full widths and optional floor-plan height presets.
