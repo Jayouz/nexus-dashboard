@@ -64,3 +64,7 @@ Select all lights in a multi-light room to control available assigned lights tog
 ## Alpha.21 device and navigation updates
 
 Arrange mobile includes a bar position setting (Automatic, Top, Bottom, Left, Right), saved per browser. Climate controls use setpoint dials and bounded sliders where a single temperature or humidity target is advertised. Slider changes send only on commit; mode and speed buttons send explicit selections. Power readings use manually linked sensors first. If no explicit link exists, a unique power-class sensor belonging to the same registered single-switch device is read automatically, including when the sensor is not separately placed on the map. Ambiguous multi-switch or multi-power-sensor devices need a manual association.
+
+## Alpha.22 dashboard preferences
+
+Settings replaces the Arrange mobile button; existing browser ordering is retained. Choose which Bridge panels and navigation tabs are visible, independent desktop/mobile panel order, half/full desktop panel widths, and desktop floor plan height. Navigation order and visibility apply on all screens. Compact screens can use icons only and opt into sticky navigation. Hidden panels are temporarily revealed in edit mode, and the Bridge tab remains accessible. Visibility is cosmetic, not an access control; direct shortcuts can still open the relevant page. Layout preferences are saved locally to each browser, while device names/icons are shared per dashboard. Reset layout resets the entire local layout preference set, but not shared device customisations.

@@ -1,3 +1,11 @@
+## v0.2.0-alpha.22 — Dashboard personalisation (unpublished)
+
+- Settings centre: navigation position, tab order and visibility; compact icon-only and sticky navigation options.
+- Independently reorder Bridge panels on desktop and mobile. Desktop panels support half/full widths and optional floor-plan height presets.
+- Hide Bridge panels and navigation tabs per browser. Bridge and Settings remain accessible; edit mode reveals hidden panels.
+- Shared per-device and per-entity aliases and a curated icon library, saved to dashboard configuration using the existing guarded admin editor.
+- Existing configurations and browser preferences are migrated without changing device assignments, power protection or Home Assistant registry entries.
+
 ## v0.2.0-alpha.21 — Navigation, device symbols and climate controls (unpublished)
 
 - Move the navigation bar to top, bottom, left or right, or retain automatic placement. Preferences are browser-local.

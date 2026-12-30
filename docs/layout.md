@@ -121,3 +121,7 @@ The floor plan cog is always visible to eligible administrators. Opening it ente
 ### Alpha.21 device picker and symbols
 
 Click the placement field or chevron to open the combined searchable list. Type to filter friendly names, model or entity IDs, then select an assigned or unassigned result. Arrow keys and Enter work on keyboards. Device symbols are inferred from Home Assistant's reported domain, device class, climate capabilities and registry associations; unclassified devices use a generic symbol. Marker numbers and availability colours are retained.
+
+### Alpha.22 personalisation
+
+Open Settings → Shared dashboard configuration → Device names & icons to customise an assigned entity or placed whole device. Select Automatic to restore inferred icons; leave display name blank to restore the original name. Cosmetic overrides are shared in this dedicated dashboard's storage configuration and follow the stable entity/registry ID, independently of room location. Settings also provides direct access to the floor plan editor and power protection. No device commands or registry edits are sent.

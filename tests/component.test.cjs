@@ -89,3 +89,19 @@ test('absolute climate setpoints are validated and scoped to inspected entity',a
  card.openInspection('Kitchen','climate.ac','device');assert.match(card.inspectionContent(),/Target temperature slider/);await card.sendDevice('target-set',25,'climate.ac');assert.equal(calls[0][2].temperature,25);await card.sendDevice('target-set',31,'climate.ac');assert.equal(calls.length,1);await card.sendDevice('humidity-set',50,'humidifier.dry');assert.equal(calls.length,1);
  card.closeInspection();card.openInspection('Kitchen','humidifier.dry','device');await card.sendDevice('humidity-set',45,'humidifier.dry');assert.equal(calls[1][2].humidity,45);await card.sendDevice('humidity-set',44,'humidifier.dry');assert.equal(calls.length,2);card.disconnectedCallback();
 });
+
+test('personalisation preferences migrate old data and make hidden panels recoverable',()=>{
+ const {card,root}=setup();
+ const prefs=card.normalizePreferences({tabs:['lighting','lighting','bad'],panels:['map'],position:'right',hiddenTabs:['overview','assistant','bad'],hiddenPanels:['map','unknown'],widths:{map:'full',lighting:'bad'},desktopPanels:['monitor','devices'],mapHeight:'large',navDensity:'icons',sticky:true});
+ assert.equal(prefs.tabs[0],'lighting');assert.equal(prefs.tabs.length,8);assert.equal(prefs.panels[0],'map');assert.equal(prefs.desktopPanels[0],'monitor');assert.equal(prefs.widths.map,'full');assert.equal(prefs.widths.lighting,'half');assert.equal(prefs.hiddenTabs.includes('overview'),false);
+ card.mobileOrder=prefs;card.setConfig({type:'custom:nexus-dashboard',lights:{Kitchen:'light.a'}});card.hass={states:{'light.a':{state:'on'}},callService(){throw Error('No action')}};
+ assert.doesNotMatch(root.innerHTML,/<section class="panel floor-plan-panel"/);assert.doesNotMatch(root.innerHTML,/data-value="assistant" aria-current/);
+ card.editing=true;card.render();assert.match(root.innerHTML,/<section class="panel floor-plan-panel"/);card.disconnectedCallback();
+});
+test('custom display name and icon never redirect commands',async()=>{
+ const {card,root}=setup(),calls=[];
+ card.setConfig({type:'custom:nexus-dashboard',devices:{Kitchen:['switch.p']},device_appearance:{'switch.p':{name:'Server <safe>',icon:'server'}}});
+ card.hass={states:{'switch.p':{state:'on',attributes:{friendly_name:'Original'}}},callService(...args){calls.push(args)}};
+ assert.match(root.innerHTML,/Server &lt;safe&gt;/);assert.equal(card.icon('switch.p')[0],'Server');
+ card.openInspection('Kitchen','switch.p','device');assert.match(card.inspectionContent(),/Server &lt;safe&gt;/);await card.inspectSwitch('switch.p','off');assert.equal(calls[0][3].entity_id,'switch.p');card.disconnectedCallback();
+});

@@ -41,9 +41,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.equal(await c.getByRole('button',{name:'Arrange mobile'}).isVisible(),true);
   if(width===390){
    await c.getByRole('button',{name:'Arrange mobile'}).click();
-   const arrange=c.getByRole('dialog',{name:'Arrange mobile dashboard'});
-   await arrange.getByRole('button',{name:'Move Floor plan up'}).click();
-   await arrange.getByRole('button',{name:'Move Lights up'}).click();
+   const arrange=c.getByRole('dialog',{name:'Dashboard settings'});
+   await arrange.getByRole('button',{name:'Move Floor plan up',exact:true}).click();
+   await arrange.getByRole('button',{name:'Move Lights up',exact:true}).click();
    await arrange.getByRole('button',{name:'Save order'}).click();
    const order=await c.locator('nav button[data-value="lighting"]').evaluate(el=>getComputedStyle(el).order);
    assert.equal(order,'1');
@@ -55,12 +55,40 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   }
   for(const position of ['top','right','bottom','left','auto']){
    await c.getByRole('button',{name:'Arrange mobile'}).click();
-   const arrange=c.getByRole('dialog',{name:'Arrange mobile dashboard'});
+   const arrange=c.getByRole('dialog',{name:'Dashboard settings'});
    await arrange.locator('[data-act=mobile-position][data-value='+position+']').click();
    await arrange.getByRole('button',{name:'Save order'}).click();
    assert.equal(await c.locator('.frame').getAttribute('data-nav-position'),position);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   }
+  // Independent desktop layout, visibility, compact navigation and persistence.
+  await c.getByRole('button',{name:'Arrange mobile'}).click();
+  const settings=c.getByRole('dialog',{name:'Dashboard settings'});
+  if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/dashboard-settings-'+width+'.png'});
+  await settings.getByRole('button',{name:'Hide AI',exact:true}).click();
+  await settings.getByRole('button',{name:'Hide Floor plan',exact:true}).click();
+  await settings.getByRole('button',{name:'Lighting full width',exact:true}).click();
+  await settings.getByRole('button',{name:'Move Lighting up on desktop',exact:true}).click();
+  await settings.getByRole('button',{name:'Icons only',exact:true}).click();
+  await settings.locator('[data-sticky-nav]').check();
+  await settings.getByRole('button',{name:'Save order'}).click();
+  assert.equal(await c.locator('nav button[data-value=assistant]').count(),0);
+  assert.equal(await c.locator('.bridge-panels .floor-plan-panel').count(),0);
+  assert.equal(await c.locator('.frame').getAttribute('data-nav-density'),'icons');
+  assert.equal(await c.locator('.app').getAttribute('data-nav-sticky'),'true');
+  if(width===1440){assert.equal(await c.locator('.live-lights').evaluate(el=>getComputedStyle(el).gridColumn),'span 2');assert.equal(await c.locator('.live-lights').evaluate(el=>getComputedStyle(el).order),'0')}
+  if(width===390)assert.equal(await c.locator('.nav-label').first().isVisible(),false);
+  await page.evaluate(()=>{const card=document.querySelector('nexus-dashboard');card.loadMobileOrder();card.render()});
+  assert.equal(await c.locator('nav button[data-value=assistant]').count(),0);
+  await c.getByRole('button',{name:'View floor plan'}).click();
+  assert.equal(await c.locator('h1').innerText(),'Habitat control');
+  await c.locator('nav button[data-value=overview]').click();
+  await c.getByRole('button',{name:'Arrange mobile'}).click();
+  await settings.getByRole('button',{name:'Reset order'}).click();
+  await settings.getByRole('button',{name:'Save order'}).click();
+  assert.equal(await c.locator('.bridge-panels .floor-plan-panel').count(),1);
+  assert.equal(await c.locator('nav button[data-value=assistant]').count(),1);
+  assert.equal(await page.evaluate(()=>window.calls.length),0);
   // Drag preview does not send until committed; multiple committed changes coalesce.
   await c.locator('#live-brightness').evaluate(el=>{el.value='61';el.dispatchEvent(new Event('input',{bubbles:true,composed:true}))});
   await page.waitForTimeout(220);

@@ -243,3 +243,13 @@ test('switch visibility is validated, saved with sensor preferences and preserve
  assert.deepEqual(clone(moved.layout.hardware_markers[0].hidden_switches),['switch.a','switch.z']);
  draft.layout.hardware_markers[0].hidden_switches=['sensor.battery'];assert.throws(()=>C.normalize(draft),/Invalid hidden switch list/);
 });
+
+test('device appearance validates overrides, uses safe keys, and preserves actual assignments and power protection',async()=>{
+ const f=fixture(),snap=await C.load(f.h,path),draft=clone(snap.settings);
+ draft.device_appearance=JSON.parse('{"light.kitchen":{"name":"  Kitchen ceiling  ","icon":"led"},"hub":{"icon":"server"},"__proto__":{"name":"bad"},"constructor":{"name":"bad"},"invalid!":{"name":"bad"},"switch.bad":{"icon":"<script>"}}');
+ const result=await C.save(f.h,path,snap,draft,'appearance','');
+ assert.deepEqual(clone(result.device_appearance),{hub:{icon:'server'},'light.kitchen':{name:'Kitchen ceiling',icon:'led'}});
+ const actual=f.raw().views[0].cards[0];assert.deepEqual(actual.lights,{Kitchen:'light.kitchen'});assert.equal(actual.custom_setting,'keep');assert.deepEqual(actual.read_only_entities,['sensor.temp']);
+ const before=clone(actual.device_appearance);const snapshot=await C.load(f.h,path);await C.save(f.h,path,snapshot,{...snapshot.settings,power_hidden:['switch.p']},'power','');
+ assert.deepEqual(f.raw().views[0].cards[0].device_appearance,before);
+});

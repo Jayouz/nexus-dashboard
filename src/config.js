@@ -3,6 +3,16 @@
 const NexusConfig = (() => {
   const entityId=id=>typeof id==='string'&&/^[a-z0-9_]+\.[a-z0-9_]+$/.test(id);
   const monitor=c=>Array.isArray(c?.read_only_entities)?[...new Set(c.read_only_entities.filter(entityId))].slice(0,12):[];
+  // Shared cosmetic overrides; never alter the registry, entity IDs or service routing.
+  const appearanceIcons=['light','plug','switch','ac','thermostat','dehumidifier','humidifier','humidity','contact','motion','power','battery','smoke','sensor','hub','fan','server','camera','curtain','speaker','lock','led','outlet'];
+  const appearanceId=id=>entityId(id)||(NexusCore.hardwareId(id)&&!['__proto__','constructor','prototype'].includes(id));
+  function appearance(c){
+    const raw=c?.device_appearance;if(!raw||typeof raw!=='object'||Array.isArray(raw))return {};
+    return Object.fromEntries(Object.entries(raw).filter(([id,v])=>appearanceId(id)&&v&&typeof v==='object'&&!Array.isArray(v)).flatMap(([id,v])=>{
+      const name=typeof v.name==='string'?v.name.trim().slice(0,80):'',icon=appearanceIcons.includes(v.icon)?v.icon:'';
+      return name||icon?[[id,{...(name?{name}:{}),...(icon?{icon}:{})}]]:[];
+    }).sort(([a],[b])=>a.localeCompare(b)));
+  }
   const route=pathname=>{
     const m=String(pathname??'').match(/^\/([a-z0-9_-]+)(?:\/([a-z0-9_-]+))?\/?$/);
     return m&&m[1].includes('-')?{dashboard:m[1],view:m[2]??''}:null;
@@ -16,7 +26,7 @@ const NexusConfig = (() => {
     for(const f of layout.features??[])if(f.sensor&&!(sensors[f.room]??[]).includes(f.sensor))delete f.sensor;
     return layout;
   }
-  const normalize=c=>{const lights=NexusLive.mappings(c),sensors=NexusLive.sensorMappings(c),devices=NexusLive.deviceMappings(c);return {layout:pruneMarkers(NexusCore.layout(c),lights,sensors,devices),lights,sensors,devices,device_power:NexusLive.powerMappings(c),power_hidden:NexusLive.hiddenPower(c),read_only_entities:monitor(c)}};
+  const normalize=c=>{const lights=NexusLive.mappings(c),sensors=NexusLive.sensorMappings(c),devices=NexusLive.deviceMappings(c);return {layout:pruneMarkers(NexusCore.layout(c),lights,sensors,devices),lights,sensors,devices,device_power:NexusLive.powerMappings(c),power_hidden:NexusLive.hiddenPower(c),device_appearance:appearance(c),read_only_entities:monitor(c)}};
   const markerKinds={
     light:{field:'markers',idKey:'entity_id',mapping:'lights',ids:NexusLive.ids,normalize:NexusLive.mappings},
     sensor:{field:'sensor_markers',idKey:'entity_id',mapping:'sensors',ids:NexusLive.sensorIds,normalize:NexusLive.sensorMappings},
@@ -75,7 +85,8 @@ const NexusConfig = (() => {
   }
   function update(raw,at,settings,kind,zone){
     const next=JSON.parse(JSON.stringify(raw)),c=cardIn(next,at);
-    if(kind==='monitor')c.read_only_entities=monitor(settings);
+    if(kind==='appearance')c.device_appearance=appearance(settings);
+    else if(kind==='monitor')c.read_only_entities=monitor(settings);
     else if(kind==='lighting')c.lights=NexusLive.mappings({...c,lights:settings.lights});
     else if(kind==='power')c.power_hidden=NexusLive.hiddenPower(settings);
     else if(kind==='hardware'){
@@ -122,5 +133,5 @@ const NexusConfig = (() => {
     await h.callWS({type:'lovelace/config/save',url_path:fresh.at.dashboard,config});
     return normalize(cardIn(config,fresh.at));
   }
-  return {route,allowed,normalize,monitor,entityId,cardIn,load,update,save,marker,levelMarkers,editMarker};
+  return {appearance,appearanceId,appearanceIcons,route,allowed,normalize,monitor,entityId,cardIn,load,update,save,marker,levelMarkers,editMarker};
 })();
