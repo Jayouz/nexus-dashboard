@@ -29,7 +29,7 @@ const NexusLive = (() => {
     const modes = Array.isArray(a.supported_color_modes) ? a.supported_color_modes : [];
     const available = hass.connected !== false && ['on','off'].includes(e?.state);
     return {id, name:String(a.friendly_name??id), state:available?e.state:'unavailable',
-      available, dim:modes.some(m=>dimModes.includes(m)), color:modes.some(m=>colorModes.includes(m)),
+      available, mode:typeof a.color_mode==='string'?a.color_mode:null, dim:modes.some(m=>dimModes.includes(m)), color:modes.some(m=>colorModes.includes(m)),
       temperature:modes.includes('color_temp'),
       minKelvin:Number.isInteger(a.min_color_temp_kelvin)&&a.min_color_temp_kelvin>0?a.min_color_temp_kelvin:2000,
       maxKelvin:Number.isInteger(a.max_color_temp_kelvin)&&a.max_color_temp_kelvin>0?a.max_color_temp_kelvin:6535,
@@ -38,6 +38,20 @@ const NexusLive = (() => {
       rgb:Array.isArray(a.rgb_color)&&a.rgb_color.length===3&&a.rgb_color.every(v=>Number.isInteger(v)&&v>=0&&v<=255)?a.rgb_color:null,
       effects:Array.isArray(a.effect_list)?a.effect_list.filter(e=>typeof e==='string'):[],
       effect:typeof a.effect==='string'?a.effect:null};
+  }
+  // Display approximation only: reported RGB takes precedence except in native white-temperature mode.
+  function kelvinRGB(k){
+    const t=Math.min(10000,Math.max(1000,k))/100,clamp=x=>Math.round(Math.max(0,Math.min(255,x)));
+    return [clamp(t<=66?255:329.698727446*(t-60)**(-.1332047592)),clamp(t<=66?99.4708025861*Math.log(t)-161.1195681661:288.1221695283*(t-60)**(-.0755148492)),clamp(t>=66?255:t<=19?0:138.5177312231*Math.log(t-10)-305.0447927307)];
+  }
+  function glow(e){
+    if(!e?.available||e.state!=='on')return null;
+    return {rgb:(e.kelvin>0&&(e.mode==='color_temp'||!e.rgb)?kelvinRGB(e.kelvin):e.rgb)??[225,235,245],strength:e.brightness==null?.5:e.brightness/100};
+  }
+  function roomGlow(hass,config,zone){
+    const lights=ids(config,zone).map(id=>glow(info(hass,id))).filter(Boolean),weight=lights.reduce((n,v)=>n+v.strength,0);
+    if(!weight)return null;
+    return {rgb:[0,1,2].map(i=>Math.round(lights.reduce((n,v)=>n+v.rgb[i]*v.strength,0)/weight)),strength:Math.max(...lights.map(v=>v.strength))};
   }
   function request(hass, config, zone, action, value, armed,selectedId) {
     if (!armed || !NexusCore.zones(config).includes(zone) || hass?.connected===false || typeof hass?.callService!=='function') return null;
@@ -69,6 +83,6 @@ const NexusLive = (() => {
     if(!available.length)return null;
     return {domain:'light',service:action==='on'?'turn_on':'turn_off',data:{},target:{entity_id:available},skipped:all.length-available.length};
   }
-  return {zones,lightId,ids,mappings,choices,info,request,roomRequest,presets};
+  return {zones,lightId,ids,mappings,choices,info,request,roomRequest,presets,glow,roomGlow};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=NexusLive;

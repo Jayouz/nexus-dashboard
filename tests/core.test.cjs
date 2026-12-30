@@ -58,3 +58,15 @@ test('stair landings link different house floors and follow their owning rooms',
  l.stairs=[{from,to},{from:to,to:from}];assert.throws(()=>C.layout({layout:l}),/already exists/);
  l.stairs=[{from,to}];upper.w=1;assert.throws(()=>C.layout({layout:l}),/inside rooms/);
 });
+
+test('light markers validate room-local half-grid positions and move with their room',()=>{
+ const l=C.defaultLayout(),m={room:'Kitchen',entity_id:'light.ceiling',x:1.5,y:2};
+ l.markers=[m];assert.deepEqual(C.layout({layout:l}).markers,[m]);
+ l.rooms[1].x=7;assert.deepEqual(C.stairPoint(l.rooms,m),{level:'floor-1',x:8.5,y:2});
+ for(const bad of [{...m,x:0},{...m,x:1.2},{...m,entity_id:'switch.a'},{...m,room:'missing'}]){
+  assert.throws(()=>C.layout({layout:{...l,markers:[bad]}}),/Light markers/);
+ }
+ assert.throws(()=>C.layout({layout:{...l,markers:[m,m]}}),/only one marker/);
+ l.rooms[1].points=[[0,0],[4,0],[4,1],[1,1],[1,4],[0,4]];
+ assert.throws(()=>C.layout({layout:l}),/inside their room/);
+});

@@ -81,6 +81,17 @@ const NexusCore = (() => {
       if(seen.has(key))throw Error('This stair connection already exists.');seen.add(key);return {from,to};
     });
   }
+  // A marker is a room-local half-grid point; one per assigned light per room.
+  function validateMarkers(markers,rooms){
+    if(!Array.isArray(markers)||markers.length>512)throw Error('At most 512 light markers are supported.');
+    const seen=new Set();
+    return markers.map(m=>{
+      const r=rooms.find(r=>r.id===m?.room),half=v=>Number.isFinite(v)&&Number.isInteger(v*2);
+      if(!r||typeof m.entity_id!=='string'||!/^light\.[a-z0-9_]+$/.test(m.entity_id)||!half(m.x)||!half(m.y)||!interior(r,r.x+m.x,r.y+m.y))throw Error('Light markers must be inside their room.');
+      const key=JSON.stringify([m.room,m.entity_id]);if(seen.has(key))throw Error('A light can have only one marker per room.');seen.add(key);
+      return {room:m.room,entity_id:m.entity_id,x:m.x,y:m.y};
+    });
+  }
   function layout(config){
     const l=config?.layout;if(l===undefined)return defaultLayout();
     if(!l||l.version!==1||!Array.isArray(l.levels)||!Array.isArray(l.rooms)||l.levels.length<1||l.levels.length>16||l.rooms.length<1||l.rooms.length>64)throw Error('Invalid layout: use 1–16 levels and 1–64 rooms.');
@@ -101,7 +112,7 @@ const NexusCore = (() => {
         if(marks.some(m=>m.level===r.level&&m.k===s.k&&m.c===s.c&&m.lo<s.hi&&s.lo<m.hi))throw Error('Doorways and dividers cannot overlap.');
         marks.push({...s,level:r.level});return {room:r.id,kind:f.kind,a:[...f.a],b:[...f.b]};
       });
-    }if(l.stairs!==undefined)result.stairs=validateStairs(l.stairs,rooms,levels);return result;
+    }if(l.stairs!==undefined)result.stairs=validateStairs(l.stairs,rooms,levels);if(l.markers!==undefined)result.markers=validateMarkers(l.markers,rooms);return result;
   }
   const zones=config=>layout(config).rooms.map(r=>r.id);
   const nextId=(items,prefix)=>{let n=1;while(items.some(r=>r.id===prefix+'-'+n))n++;return prefix+'-'+n;};

@@ -123,6 +123,20 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await tap(1.5,1.5);
   await dg.getByText('Stair connection added to draft.').waitFor();
   await dg.locator('[data-graph=level]').selectOption('floor-2');
+  // Place two independent lights in the same room; reposition and remove without changing assignment.
+  await dg.locator('[data-graph=level]').selectOption('floor-1');
+  await dg.locator('[data-graph=room]').selectOption('Living room');
+  await tool('light');
+  await dg.locator('[data-graph=light]').selectOption('light.desk');
+  await tap(2,1);await dg.getByText('Light marker placed in draft.').waitFor();
+  await tap(7,1);await dg.getByText('Place the light inside the selected room.').waitFor();
+  await tap(2.5,1);
+  await dg.locator('[data-graph=light]').selectOption('light.bedside');
+  await tap(4.5,2);
+  await dg.locator('[data-act=layout-graph-remove-light][data-value="1"]').click();
+  await dg.getByText('Marker removed; light assignment unchanged.').waitFor();
+  await tap(4.5,2);
+  await dg.locator('[data-graph=level]').selectOption('floor-2');
   // Cancel an unfinished stair placement before saving.
   await tool('stairs');await tap(2,2);
   await dg.getByRole('button',{name:'Cancel stair connection'}).click();
@@ -139,6 +153,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.equal(saved.rooms.find(r=>r.id==='room-3').points.length,6);
   assert.deepEqual(saved.rooms.find(r=>r.id==='room-4'),{id:'room-4',name:'New room',level:'floor-2',x:12,y:4,w:4,h:4});
   assert.equal(saved.features.length,2);
+  assert.deepEqual(saved.markers,[{room:'Living room',entity_id:'light.desk',x:2.5,y:1},{room:'Living room',entity_id:'light.bedside',x:4.5,y:2}]);
   assert.deepEqual(saved.stairs,[{from:{room:'room-1',x:2,y:2},to:{room:'Living room',x:1.5,y:1.5}}]);
   assert.ok(!saved.rooms.some(r=>r.id==='room-5'));
   assert.equal(saved.levels.find(l=>l.id==='floor-3').kind,'building');
@@ -205,6 +220,17 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.equal(await c.getByText('Demo mode',{exact:true}).count(),1);
   await c.getByRole('button',{name:'Enable live lighting'}).click();
   assert.equal(await c.locator('[data-act=live-device][data-value="light.desk"]').innerText().then(t=>t.includes('Desk WLED')),true);
+  await c.locator('[data-map-level]').selectOption('floor-1');
+  await c.getByRole('button',{name:'2D',exact:true}).click();
+  assert.equal(await c.locator('[data-map-device="light.desk"]').innerText(),'On · 50%');
+  const map=c.locator('[data-map-canvas="floor-1"]');
+  await page.waitForFunction(()=>document.querySelector('nexus-dashboard').shadowRoot.querySelector('[data-map-canvas]').width>300);
+  const before=await map.evaluate(el=>el.toDataURL());
+  await page.evaluate(()=>{window.mock.states['light.desk']={...window.mock.states['light.desk'],state:'off'};document.querySelector('nexus-dashboard').hass={...window.mock}});
+  assert.equal(await c.locator('[data-map-device="light.desk"]').innerText(),'Off');
+  assert.notEqual(await map.evaluate(el=>el.toDataURL()),before);
+  assert.equal(await page.evaluate(()=>window.deviceCalls.length),0);
+  if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/live-plan-'+width+'.png',fullPage:true});
   await page.evaluate(()=>{document.querySelector('nexus-dashboard').hass={...window.mock,user:{is_admin:false}}});
   assert.equal(await c.getByRole('button',{name:'Edit dashboard'}).count(),0);
   assert.deepEqual(errors,[]);

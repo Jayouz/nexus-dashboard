@@ -1,3 +1,10 @@
+## v0.2.0-alpha.9 — Live floor plan and light placement (unpublished)
+
+- Place, reposition and remove individual assigned light markers in the layout editor.
+- View reported brightness, RGB/white temperature and availability on 2D, 3D and exploded plans; unplaced lights contribute to room colour.
+- Keep map navigation and editing read-only with respect to device services; remove stale markers with mapping changes.
+- Added validation, persistence, live glow and responsive browser regression tests.
+
 ## v0.2.0-alpha.8 — Exploded house and stair links (unpublished)
 
 - Room deletion requires named confirmation from either toolbar or numeric settings; cancel keeps the room.

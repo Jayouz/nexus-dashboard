@@ -8,7 +8,12 @@ const NexusConfig = (() => {
     return m&&m[1].includes('-')?{dashboard:m[1],view:m[2]??''}:null;
   };
   const allowed=(h,path)=>!!(h?.user?.is_admin===true&&h.connected!==false&&typeof h.callWS==='function'&&route(path));
-  const normalize=c=>({layout:NexusCore.layout(c),lights:NexusLive.mappings(c),read_only_entities:monitor(c)});
+  // A stale marker must never represent a light no longer assigned to that room.
+  function pruneMarkers(layout,lights){
+    if(layout.markers)layout.markers=layout.markers.filter(m=>[lights[m.room]].flat().includes(m.entity_id));
+    return layout;
+  }
+  const normalize=c=>{const lights=NexusLive.mappings(c);return {layout:pruneMarkers(NexusCore.layout(c),lights),lights,read_only_entities:monitor(c)}};
   function cardIn(raw,at){
     const v=raw?.views?.[0],c=v?.cards?.[0];
     if(!Array.isArray(raw?.views)||raw.views.length!==1||v?.type!=='panel'||!Array.isArray(v.cards)||v.cards.length!==1||c?.type!=='custom:nexus-dashboard'||raw.strategy||v.strategy||
@@ -33,13 +38,14 @@ const NexusConfig = (() => {
       const layout=NexusCore.layout(settings);
       for(const zone of NexusCore.zones(c))if(!layout.rooms.some(r=>r.id===zone)&&NexusLive.ids(c,zone).length)throw Error('Remove assigned lights from the room before deleting it.');
       c.lights=NexusLive.mappings(c);
-      c.layout=layout;
+      c.layout=pruneMarkers(layout,c.lights);
     }
     else if(kind==='room'&&NexusCore.zones(c).includes(zone)){
       c.lights={...NexusLive.mappings(c)};
       const id=NexusLive.mappings({...c,lights:settings.lights})[zone];
       if(id)c.lights[zone]=id;else delete c.lights[zone];
     }else throw Error('Unrecognized configuration item.');
+    if(['lighting','room'].includes(kind)&&c.layout?.markers)c.layout=pruneMarkers(NexusCore.layout(c),c.lights);
     return next;
   }
   async function save(h,path,snapshot,settings,kind,zone,stillCurrent=()=>true){

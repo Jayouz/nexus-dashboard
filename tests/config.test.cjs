@@ -100,3 +100,16 @@ test('stair connection persists without changing light assignments or sending a 
  const out=await C.save(f.h,path,snap,draft,'layout');
  assert.deepEqual(clone(out.layout.stairs),draft.layout.stairs);assert.equal(out.lights.Kitchen,'light.kitchen');
 });
+
+test('light placement persists only for assigned entities and removal prunes stale markers',async()=>{
+ const f=fixture(),snap=await C.load(f.h,path),draft=clone(snap.settings);
+ const marker={room:'Kitchen',entity_id:'light.kitchen',x:1,y:1};
+ draft.layout.markers=[marker,{...marker,entity_id:'light.unassigned'}];
+ const out=await C.save(f.h,path,snap,draft,'layout');
+ assert.deepEqual(clone(out.layout.markers),[marker]);
+ assert.equal(out.lights.Kitchen,'light.kitchen');
+ const fresh=await C.load(f.h,path);
+ await C.save(f.h,path,fresh,{lights:{Kitchen:'light.other'}},'room','Kitchen');
+ assert.deepEqual(f.raw().views[0].cards[0].layout.markers,[]);
+ assert.equal(f.raw().views[0].cards[0].lights.Kitchen,'light.other');
+});

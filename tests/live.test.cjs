@@ -74,3 +74,16 @@ test('new stable room IDs support live actions; renaming does not change targets
  assert.deepEqual(json(L.request(hass,c,'room-1','off',null,true,'light.simple')).target,{entity_id:'light.simple'});
  assert.equal(L.request(hass,c,'Studio','on',null,true),null);
 });
+
+test('visual glow follows reported colour, intensity, white temperature and availability',()=>{
+ assert.deepEqual(json(L.glow(L.info(hass,'light.desk'))),{rgb:[20,30,40],strength:.5});
+ assert.equal(L.glow(L.info(hass,'light.simple')),null);
+ assert.equal(L.glow(L.info(hass,'light.dead')),null);
+ assert.equal(L.glow(L.info({...hass,connected:false},'light.desk')),null);
+ const states={...hass.states,'light.warm':{state:'on',attributes:{color_mode:'color_temp',color_temp_kelvin:2700,brightness:255,rgb_color:[200,200,200]}}};
+ const h={...hass,states},e=L.glow(L.info(h,'light.warm'));
+ assert.equal(e.strength,1);assert.ok(e.rgb[0]>e.rgb[1]&&e.rgb[1]>e.rgb[2]);
+ const c={lights:{Kitchen:['light.desk','light.warm','light.dead']}},g=L.roomGlow(h,c,'Kitchen');
+ assert.equal(g.strength,1);assert.ok(g.rgb[0]>20&&g.rgb[0]<e.rgb[0]);
+ assert.equal(L.roomGlow(h,c,'Office'),null);
+});
