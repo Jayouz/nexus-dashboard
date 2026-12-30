@@ -925,7 +925,35 @@ class NexusDashboard extends HTMLElement{
   if(!old.includes(id)||!old.includes(target))return false;
   const list=old.filter(v=>v!==id),at=list.indexOf(target)+(side==='after'?1:0);list.splice(at,0,id);
   if(list.every((v,i)=>v===old[i]))return false;
-  this.panelUndo={kind,order:old};d[kind]=list;this.savePreferences(d);this.render();this.q('[data-act="panel-handle"][data-value="'+id+'"]')?.focus({preventScroll:true});return true;
+  const origins=this.bridgePanelOrigins();
+  this.panelUndo={kind,order:old};d[kind]=list;this.savePreferences(d);this.render();this.animateBridgePanels(origins);this.q('[data-act="panel-handle"][data-value="'+id+'"]')?.focus({preventScroll:true});return true;
+ }
+ bridgePanelOrigins(){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return new Map();
+  const origins=new Map();for(const panel of this.all('[data-bridge-panel]')){const r=panel.getBoundingClientRect();origins.set(panel.dataset.bridgePanel,{left:r.left,top:r.top})}return origins;
+ }
+ animateBridgePanels(origins){
+  if(!origins.size)return;
+  // FLIP: animate only transforms; the final grid is already laid out and saved.
+  for(const panel of this.all('[data-bridge-panel]')){
+   const before=origins.get(panel.dataset.bridgePanel);if(!before||!panel.animate)continue;
+   const after=panel.getBoundingClientRect(),x=before.left-after.left,y=before.top-after.top;
+   if(Math.abs(x)+Math.abs(y)<2)continue;
+   panel.animate([{transform:'translate3d('+x+'px,'+y+'px,0)'},{transform:'translate3d(0,0,0)'}],{duration:220,easing:'cubic-bezier(.2,.75,.25,1)'});
+  }
+ }
+ startPanelLift(d){
+  // A compact inert preview avoids cloning live controls or expensive floor-plan canvases.
+  const ghost=document.createElement('div');ghost.className='bridge-drag-ghost';ghost.setAttribute('aria-hidden','true');ghost.innerHTML='<span class="bridge-ghost-grip">⠿</span><span><strong>'+esc(this.bridgeName(d.id))+'</strong><small data-ghost-status>Moving panel</small></span>';this.shadowRoot.appendChild(ghost);d.ghost=ghost;
+  const r=ghost.getBoundingClientRect();d.ghostWidth=r.width;d.ghostHeight=r.height;d.ghostX=0;d.ghostY=0;this.movePanelLift(d);
+ }
+ movePanelLift(d){
+  if(!d.ghost)return;
+  const w=window.innerWidth,h=window.innerHeight,x=Math.max(6,Math.min(w-d.ghostWidth-6,d.x+14)),y=Math.max(6,Math.min(h-d.ghostHeight-6,d.y+18));
+  // Nested HA containers may establish the fixed-position containing block.
+  const r=d.ghost.getBoundingClientRect(),dx=x-r.left,dy=y-r.top;
+  if(Math.abs(dx)+Math.abs(dy)<.5)return;
+  d.ghostX+=dx;d.ghostY+=dy;d.ghost.style.transform='translate3d('+d.ghostX+'px,'+d.ghostY+'px,0)';
  }
  stepBridgePanel(id,direction){
   if(!this.canArrangeBridge()||![-1,1].includes(direction))return false;
@@ -934,13 +962,14 @@ class NexusDashboard extends HTMLElement{
  }
  undoBridgeMove(){
   if(!this.canArrangeBridge()||!this.panelUndo)return;
-  const undo=this.panelUndo,d=undo.prefs??this.normalizePreferences(this.mobileOrder);if(!undo.prefs)d[undo.kind]=undo.order;this.panelUndo=null;this.savePreferences(d);this.render();
+  const undo=this.panelUndo,d=undo.prefs??this.normalizePreferences(this.mobileOrder);if(!undo.prefs)d[undo.kind]=undo.order;this.panelUndo=null;const origins=this.bridgePanelOrigins();this.savePreferences(d);this.render();this.animateBridgePanels(origins);
  }
  panelPointerDown(e){
   const handle=e.target.closest?.('.bridge-drag-handle,.bridge-resize-handle'),resize=handle?.classList.contains('bridge-resize-handle');
   if(!handle||!this.canArrangeBridge()||this.panelDrag||e.button!==0||!e.isPrimary||resize&&this.bridgeLayoutKind()!=='desktopPanels')return;
   const panel=handle.closest('[data-bridge-panel]'),grid=this.q('.bridge-panels');if(!panel||!grid)return;
   e.preventDefault();handle.focus({preventScroll:true});
+  for(const p of this.all('[data-bridge-panel]'))for(const animation of p.getAnimations?.()??[])animation.cancel();
   try{handle.setPointerCapture(e.pointerId)}catch{return}
   this.panelDrag={id:panel.dataset.bridgePanel,pointer:e.pointerId,kind:this.bridgeLayoutKind(),handle,panel,grid,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,active:false,target:null,side:null,raf:null,resize};
   if(resize){const d=this.panelDrag,prefs=this.normalizePreferences(this.mobileOrder),cols=this.bridgeColumns(prefs),gap=parseFloat(getComputedStyle(grid).columnGap)||0;d.prefs=prefs;d.cols=cols;d.track=(grid.getBoundingClientRect().width+gap)/cols;d.span=this.bridgeSpan(prefs,d.id,cols);d.height=d.id==='map'?this.bridgeMapHeight(prefs):panel.getBoundingClientRect().height;d.preview=prefs}
@@ -949,14 +978,14 @@ class NexusDashboard extends HTMLElement{
   const d=this.panelDrag;if(!d||e.pointerId!==d.pointer)return;
   if(!this.canArrangeBridge()||d.kind!==this.bridgeLayoutKind()){this.cancelPanelDrag();return}
   d.x=e.clientX;d.y=e.clientY;if(!d.active&&Math.hypot(d.x-d.startX,d.y-d.startY)<6)return;
-  e.preventDefault();if(d.resize){d.active=true;d.panel.setAttribute('data-resizing','true');this.updatePanelResize(d);return}if(!d.active){d.active=true;d.panel.setAttribute('data-drag-source','true');d.grid.setAttribute('data-arranging','true');this.panelDragFrame(d)}
-  this.updatePanelDrop(d);
+  e.preventDefault();if(d.resize){d.active=true;d.panel.setAttribute('data-resizing','true');this.updatePanelResize(d);return}if(!d.active){d.active=true;d.panel.setAttribute('data-drag-source','true');d.grid.setAttribute('data-arranging','true');this.startPanelLift(d);this.panelDragFrame(d)}
  }
  updatePanelResize(d){
   if(this.panelDrag!==d||!d.resize||d.cols!==this.bridgeColumns()){this.cancelPanelDrag();return}
   const next=this.normalizePreferences(d.prefs),dx=d.x-d.startX,dy=d.y-d.startY,span=Math.max(1,Math.min(d.cols,d.span+Math.round(dx/d.track)));
   if(span!==d.span)this.setBridgeSpan(next,d.id,span,d.cols);
   if(Math.abs(dy)>=20)this.setBridgeHeight(next,d.id,d.height+Math.round(dy/40)*40);
+  if(JSON.stringify(next.spans)===JSON.stringify(d.preview.spans)&&JSON.stringify(next.heights)===JSON.stringify(d.preview.heights))return;
   d.preview=next;this.applyBridgeGeometry(d.grid,next);
   const status=this.q('[data-panel-drag-status]');if(status)status.textContent=this.bridgeName(d.id)+' · '+this.bridgeSizeLabel(next,d.id)+(next.heights[d.id]?' · '+next.heights[d.id]+' px'+(d.id==='map'?' canvas':' minimum height'):' · Auto height');
  }
@@ -973,7 +1002,7 @@ class NexusDashboard extends HTMLElement{
    el=el.parentElement??el.getRootNode?.().host??null;
   }
   if(!scrolled&&d.y>=0&&d.y<=vh){const delta=d.y<48?-Math.ceil((48-d.y)/4):d.y>vh-48?Math.ceil((d.y-vh+48)/4):0;if(delta)window.scrollBy(0,Math.max(-22,Math.min(22,delta)))}
-  this.updatePanelDrop(d);d.raf=requestAnimationFrame(()=>this.panelDragFrame(d));
+  this.movePanelLift(d);this.updatePanelDrop(d);d.raf=requestAnimationFrame(()=>this.panelDragFrame(d));
  }
  updatePanelDrop(d){
   if(this.panelDrag!==d||!d.active)return;
@@ -987,15 +1016,21 @@ class NexusDashboard extends HTMLElement{
    }
   }
   if(best===d.panel){best=null;side=null}
+  if(best&&best===d.target&&side!==d.side){
+   const r=best.getBoundingClientRect(),offset=axis==='horizontal'?x-r.left-r.width/2:y-r.top-r.height/2;
+   if(Math.abs(offset)<8)side=d.side;
+  }
   if(d.target!==best||d.side!==side){
    d.target?.removeAttribute('data-drop-side');d.target?.removeAttribute('data-drop-axis');
    d.target=best;d.side=side;if(best){best.setAttribute('data-drop-side',side);best.setAttribute('data-drop-axis',axis)}
-   const status=this.q('[data-panel-drag-status]');if(status)status.textContent=best?'Drop '+side+' '+this.bridgeName(best.dataset.bridgePanel):'Drag to another panel, then release.';
+   const label=best?'Drop '+side+' '+this.bridgeName(best.dataset.bridgePanel):'Drag to another panel, then release.';
+   const status=this.q('[data-panel-drag-status]');if(status)status.textContent=label;
+   const ghostStatus=d.ghost?.querySelector('[data-ghost-status]');if(ghostStatus)ghostStatus.textContent=best?'Drop '+side+' '+this.bridgeName(best.dataset.bridgePanel):'Moving panel';
   }
  }
  cancelPanelDrag(){
   const d=this.panelDrag;if(!d)return;this.panelDrag=null;
-  if(d.raf!==null)cancelAnimationFrame(d.raf);
+  if(d.raf!==null)cancelAnimationFrame(d.raf);d.ghost?.remove();
   d.panel.removeAttribute('data-drag-source');d.panel.removeAttribute('data-resizing');if(d.resize)this.applyBridgeGeometry(d.grid,d.prefs);d.grid.removeAttribute('data-arranging');d.target?.removeAttribute('data-drop-side');d.target?.removeAttribute('data-drop-axis');
   try{if(d.handle.hasPointerCapture(d.pointer))d.handle.releasePointerCapture(d.pointer)}catch{}
   const status=this.q('[data-panel-drag-status]');if(status)status.textContent='Drag a panel handle to move it.';

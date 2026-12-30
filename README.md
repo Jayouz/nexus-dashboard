@@ -117,7 +117,7 @@ Settings includes navigation visibility and arrangement, independent desktop/mob
 
 ### Direct Bridge layout editing
 
-Open **Edit dashboard** on the Command Bridge. Drag a panel by its Move handle; the cyan insertion line shows where it will land. Desktop panels snap into the existing two-column grid, while phones use a separate vertical panel order. Use the arrow buttons or arrow keys on a focused handle as an alternative, and Undo last move to reverse the latest move. Desktop widths can be toggled on the panel toolbar. Moves save locally on release; Escape or a cancelled gesture discards the in-progress move. Press Done to exit. No Home Assistant device commands or shared configuration writes are made by arranging panels.
+Open **Edit dashboard** on the Command Bridge. Drag a panel by its Move handle; a floating preview follows your finger or mouse, the cyan insertion line shows where it will land, and panels glide into place on release. Desktop panels snap into the selected column grid, while phones use a separate vertical panel order. Use the arrow buttons or arrow keys on a focused handle as an alternative, and Undo last move to reverse the latest move. Desktop widths can be toggled on the panel toolbar. Moves save locally on release; Escape or a cancelled gesture discards the in-progress move. Press Done to exit. No Home Assistant device commands or shared configuration writes are made by arranging panels.
 
 ### Alpha.24 resizable Bridge grid
 

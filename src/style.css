@@ -123,3 +123,11 @@
  .bridge-panels [data-panel-span="1"] .device-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr))}
 }
 @container(max-width:850px){.bridge-resize-handle{display:none}}
+
+/* Lifted panel feedback: non-interactive, composited transform; no duplicated live controls. */
+.bridge-panels [data-drag-source=true]{opacity:.32;transition:opacity 130ms ease;outline:2px dashed var(--cyan)}
+.bridge-panels [data-drop-side]::after{animation:bridge-drop-in 100ms ease-out}
+@keyframes bridge-drop-in{from{opacity:.45}to{opacity:1}}
+.bridge-drag-ghost{position:fixed;left:0;top:0;z-index:1000;pointer-events:none;display:flex;align-items:center;gap:10px;width:220px;max-width:calc(100vw - 12px);min-height:58px;background:linear-gradient(145deg,#193e4a,#10232f);border:1px solid var(--cyan);border-radius:9px;padding:10px 12px;color:var(--white);box-shadow:0 12px 28px #0008,0 0 15px #61e6ef30;will-change:transform;contain:layout paint;user-select:none;-webkit-user-select:none}
+.bridge-drag-ghost strong,.bridge-drag-ghost small{display:block;line-height:1.35}.bridge-drag-ghost small{font-size:11px;color:#b6dce5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bridge-drag-ghost>span:last-child{min-width:0;flex:1}
+.bridge-ghost-grip{font-size:26px;color:var(--cyan)}

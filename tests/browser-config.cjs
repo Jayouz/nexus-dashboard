@@ -40,13 +40,19 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
    const client=await page.context().newCDPSession(page);
    await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[from]});
    await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[to]});
-   await drop.getAttribute('data-drop-side').then(v=>assert.equal(v,side));
+   await page.waitForFunction(({target,side})=>document.querySelector('nexus-dashboard').shadowRoot.querySelector('[data-bridge-panel="'+target+'"]').dataset.dropSide===side,{target,side});
+   const ghost=c.locator('.bridge-drag-ghost');assert.equal(await ghost.count(),1);assert.equal(await ghost.evaluate(el=>getComputedStyle(el).pointerEvents),'none');assert.match(await ghost.textContent(),/Drop before Devices/);
+   assert.deepEqual(await page.evaluate(k=>document.querySelector('nexus-dashboard').mobileOrder[k],kind),before[kind]);
    await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await client.detach();
   }else{
    await page.mouse.move(from.x,from.y);await page.mouse.down();await page.mouse.move(to.x,to.y,{steps:8});
-   assert.equal(await drop.getAttribute('data-drop-side'),side);
+   await page.waitForFunction(({target,side})=>document.querySelector('nexus-dashboard').shadowRoot.querySelector('[data-bridge-panel="'+target+'"]').dataset.dropSide===side,{target,side});
+   const ghost=c.locator('.bridge-drag-ghost');assert.equal(await ghost.count(),1);assert.match(await ghost.textContent(),/Drop after Lighting/);
+   const pos=await ghost.boundingBox();assert.ok(Math.abs(pos.x-Math.min(width-pos.width-6,to.x+14))<3,JSON.stringify({pos,to}));
+   assert.deepEqual(await page.evaluate(k=>document.querySelector('nexus-dashboard').mobileOrder[k],kind),before[kind]);
    await page.mouse.up();
   }
+  assert.equal(await c.locator('.bridge-drag-ghost').count(),0);
   const expected=before[kind].filter(v=>v!==source);expected.splice(expected.indexOf(target)+(side==='after'?1:0),0,source);
   const after=await page.evaluate(()=>JSON.parse(JSON.stringify(document.querySelector('nexus-dashboard').mobileOrder)));
   assert.deepEqual(after[kind],expected);assert.deepEqual(after[other],before[other]);
@@ -61,6 +67,18 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.deepEqual(await page.evaluate(k=>document.querySelector('nexus-dashboard').mobileOrder[k],kind),expected);
   await c.getByRole('button',{name:'Undo last move'}).click();
   assert.deepEqual(await page.evaluate(k=>document.querySelector('nexus-dashboard').mobileOrder[k],kind),before[kind]);
+  await page.waitForFunction(()=>[...document.querySelector('nexus-dashboard').shadowRoot.querySelectorAll('[data-bridge-panel]')].every(p=>p.getAnimations().length===0));
+  if(width===1440){
+   await handle.scrollIntoViewIfNeeded();const r=await handle.boundingBox(),x=r.x+r.width/2,y=r.y+r.height/2;
+   await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+25,y+20,{steps:4});
+   await c.locator('.bridge-drag-ghost').waitFor({state:'visible'});await page.keyboard.press('Escape');
+   assert.equal(await c.locator('.bridge-drag-ghost').count(),0);await page.mouse.up();
+   assert.deepEqual(await page.evaluate(k=>document.querySelector('nexus-dashboard').mobileOrder[k],kind),before[kind]);
+   await page.emulateMedia({reducedMotion:'reduce'});await handle.focus();await handle.press('ArrowRight');
+   assert.deepEqual(await page.evaluate(k=>document.querySelector('nexus-dashboard').mobileOrder[k],kind),expected);
+   assert.equal(await page.evaluate(()=>[...document.querySelector('nexus-dashboard').shadowRoot.querySelectorAll('[data-bridge-panel]')].some(p=>p.getAnimations().length)),false);
+   await c.getByRole('button',{name:'Undo last move'}).click();await page.emulateMedia({reducedMotion:'no-preference'});
+  }
   assert.equal(await page.evaluate(()=>window.writes.length+window.deviceCalls.length),0);
   }
 

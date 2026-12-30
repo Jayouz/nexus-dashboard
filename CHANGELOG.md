@@ -3,6 +3,7 @@
 - Choose a two-, three- or four-column desktop grid; narrower dashboards automatically cap the visible column count.
 - Resize panels directly via mouse or keyboard, with live snapped width and height previews. Height expands the floor-plan canvas or sets a non-clipping minimum for other panels.
 - Keep separate desktop and mobile order, retain old half/full settings, and restore the previous geometry with Undo.
+- Panel dragging now uses a lightweight pointer-following preview, steadier drop targeting, frame-synchronised updates and animated panel placement (with reduced-motion support).
 - Resize changes are browser-local; no Home Assistant configuration writes or service calls.
 
 ## v0.2.0-alpha.23 — Live-test usability fixes
