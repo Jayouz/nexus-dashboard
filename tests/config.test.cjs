@@ -208,3 +208,25 @@ test('explicitly unassigning final marked entity allows room deletion in the sam
  const saved=await C.save(f.h,path,snap,clean,'layout');
  assert.equal(saved.layout.rooms.some(r=>r.id==='Kitchen'),false);assert.deepEqual(clone(saved.lights),{});
 });
+
+test('device sensor visibility saves only marker preferences, survives movement and can be reset',async()=>{
+ const f=fixture(),card=f.raw().views[0].cards[0];
+ card.layout=clone(C.normalize(card).layout);
+ card.layout.hardware_markers=[{room:'Living room',device_id:'hub',x:2,y:2},{room:'Kitchen',device_id:'other',x:1,y:1}];
+ card.sensors={'Living room':['sensor.temp','binary_sensor.motion']};
+ const snap=await C.load(f.h,path),draft=clone(snap.settings);
+ draft.layout.hardware_markers[0].hidden_sensors=['sensor.battery','binary_sensor.motion','sensor.battery'];
+ draft.layout.hardware_markers[0].x=3;
+ draft.lights={};draft.sensors={};draft.layout.hardware_markers[1].hidden_sensors=['sensor.other'];
+ const result=await C.save(f.h,path,snap,draft,'hardware','hub');
+ const saved=f.raw().views[0].cards[0];
+ assert.deepEqual(saved.layout.hardware_markers,[{room:'Living room',device_id:'hub',x:2,y:2,hidden_sensors:['binary_sensor.motion','sensor.battery']},{room:'Kitchen',device_id:'other',x:1,y:1}]);
+ assert.deepEqual(saved.lights,{Kitchen:'light.kitchen'});assert.deepEqual(saved.sensors,{'Living room':['sensor.temp','binary_sensor.motion']});
+ const moved=C.editMarker(result,{kind:'hardware',room:'Living room',id:'hub'},'move',{room:'Kitchen',x:7,y:2});
+ assert.deepEqual(clone(moved.layout.hardware_markers[0].hidden_sensors),['binary_sensor.motion','sensor.battery']);
+ const again=await C.load(f.h,path),reset=clone(again.settings);reset.layout.hardware_markers[0].hidden_sensors=[];
+ await C.save(f.h,path,again,reset,'hardware','hub');
+ assert.ok(!('hidden_sensors' in f.raw().views[0].cards[0].layout.hardware_markers[0]));
+ reset.layout.hardware_markers[0].hidden_sensors=['switch.plug'];
+ assert.throws(()=>C.normalize(reset),/Invalid hidden sensor list/);
+});

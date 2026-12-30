@@ -37,3 +37,5 @@
 
 /* Live navigation uses the original rail; on phones all eight tabs fit two rows. */
 .live-readings{margin-top:12px}.live-readings>.action{margin-top:10px}.live-frame .nav{align-self:stretch}@container(max-width:650px){.nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}.nav button{min-width:0;justify-content:center}.nav button[aria-current=page]{border-color:var(--cyan)}}
+
+.inspect-visibility{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 0 12px}.inspect-visibility .action{min-height:44px;color:var(--cyan)}.sensor-visibility-list{display:grid;gap:6px;margin:12px 0}.sensor-visibility-row{display:grid;grid-template-columns:24px minmax(0,1fr) minmax(0,auto);gap:10px;align-items:center;padding:10px;border:1px solid #315061;background:#0b1c29;border-radius:6px;min-height:54px;cursor:pointer}.sensor-visibility-row input{width:19px;height:19px;accent-color:#65dce8}.sensor-visibility-row b,.sensor-visibility-row small{display:block;overflow-wrap:anywhere}.sensor-visibility-row small{font-size:11px;color:var(--muted)}.sensor-visibility-row>.caption{max-width:110px;text-align:right;overflow-wrap:anywhere}

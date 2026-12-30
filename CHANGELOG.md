@@ -1,3 +1,10 @@
+## v0.2.0-alpha.17 — Per-device sensor visibility (unpublished)
+
+- Open a placed whole device and choose Configure sensors to show or hide individual sensor and binary sensor readings in its status popup.
+- Save and cancel use guarded dashboard storage; preferences persist across reloads and marker movements. New sensors are visible by default.
+- Read-only users see the configured readings; entity assignments, separate map markers, Home Assistant device/entity registry and automations are unaffected.
+- Includes desktop and mobile regression tests for hiding, cancelling, saving, reopening and re-enabling readings.
+
 ## v0.2.0-alpha.16 — Restore live navigation (unpublished)
 
 - Restore the desktop navigation rail and all eight mobile tabs while keeping the installed dashboard always live.

@@ -103,7 +103,12 @@ const NexusCore = (() => {
       const r=rooms.find(r=>r.id===m?.room);
       if(!r||!hardwareId(m.device_id)||![m.x,m.y].every(v=>Number.isFinite(v)&&Number.isInteger(v*2))||!interior(r,r.x+m.x,r.y+m.y))throw Error('Whole-device markers must be inside their room.');
       if(seen.has(m.device_id))throw Error('A whole device can belong to only one room.');seen.add(m.device_id);
-      return {room:m.room,device_id:m.device_id,x:m.x,y:m.y};
+      const out={room:m.room,device_id:m.device_id,x:m.x,y:m.y};
+      if(m.hidden_sensors!==undefined){
+        if(!Array.isArray(m.hidden_sensors)||m.hidden_sensors.length>512||!m.hidden_sensors.every(sensorId))throw Error('Invalid hidden sensor list.');
+        const hidden=[...new Set(m.hidden_sensors)].sort();if(hidden.length)out.hidden_sensors=hidden;
+      }
+      return out;
     });
   }
   function layout(config){

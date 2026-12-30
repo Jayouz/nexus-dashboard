@@ -77,6 +77,14 @@ const NexusConfig = (() => {
     const next=JSON.parse(JSON.stringify(raw)),c=cardIn(next,at);
     if(kind==='monitor')c.read_only_entities=monitor(settings);
     else if(kind==='lighting')c.lights=NexusLive.mappings({...c,lights:settings.lights});
+    else if(kind==='hardware'){
+      // Only this existing marker's sensor visibility is updated; no geometry or entity assignments.
+      const layout=NexusCore.layout(c),draft=NexusCore.layout(settings);
+      const m=(layout.hardware_markers??[]).find(m=>m.device_id===zone),selected=(draft.hardware_markers??[]).find(m=>m.device_id===zone);
+      if(!m||!selected||m.room!==selected.room)throw Error('Device marker no longer exists in this room.');
+      if(selected.hidden_sensors?.length)m.hidden_sensors=[...selected.hidden_sensors];else delete m.hidden_sensors;
+      c.layout=layout;
+    }
     else if(kind==='layout'){
       const layout=NexusCore.layout(settings);
       const retained={...c,lights:settings.lights??c.lights,sensors:settings.sensors??c.sensors,devices:settings.devices??c.devices};

@@ -61,3 +61,14 @@ test('live navigation isolates actual controls and restores page selection',()=>
  go('overview');assert.match(root.innerHTML,/Habitat digital twin/);assert.equal(calls,0);
  card.disconnectedCallback();
 });
+
+test('hidden device sensors affect grouped popup readings, not direct inspection or controls',()=>{
+ const {card,root}=setup(),config=JSON.parse(JSON.stringify(card.config));
+ config.type='custom:nexus-dashboard';config.layout.hardware_markers=[{room:'Living room',device_id:'hub',x:2,y:2,hidden_sensors:['sensor.battery','binary_sensor.motion']}];config.sensors={'Living room':['binary_sensor.motion']};config.devices={'Living room':['switch.plug']};
+ card.setConfig(config);card.hass={states:{'sensor.battery':{state:'89',attributes:{unit_of_measurement:'%'}},'binary_sensor.motion':{state:'on',attributes:{device_class:'motion'}},'switch.plug':{state:'on'}},callService(){throw Error('No command should be sent')}};
+ card.hardwareRegistry=[{id:'hub',name:'Hub',entities:['sensor.battery','binary_sensor.motion','switch.plug']}];
+ card.openInspection('Living room','hub','hardware');
+ assert.doesNotMatch(card.inspectionContent(),/89 %|binary_sensor.motion/);assert.match(card.inspectionContent(),/switch.plug/);assert.match(card.inspectionContent(),/Open controls/);
+ card.closeInspection();card.openInspection('Living room','binary_sensor.motion','sensor');assert.match(card.inspectionContent(),/Detected/);
+ assert.doesNotMatch(card.inspectionContent(),/89 %/);card.closeInspection();card.disconnectedCallback();
+});

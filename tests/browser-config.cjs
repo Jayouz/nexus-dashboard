@@ -316,6 +316,41 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await page.evaluate(()=>{window.mock.states['sensor.battery'].state='88';document.querySelector('nexus-dashboard').hass={...window.mock}});
   await stats.getByText('88 %',{exact:true}).waitFor();
   if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/whole-device-'+width+'.png'});
+  // Per-device display preferences are a guarded storage edit, never an HA sensor service call.
+  const writesBefore=await page.evaluate(()=>window.writes.length);
+  const settings=c.getByRole('dialog',{name:'Configure device sensors'});
+  await stats.getByRole('button',{name:'Configure sensors'}).click();
+  await settings.getByRole('checkbox',{name:'Show Battery',exact:true}).uncheck();
+  await settings.getByRole('button',{name:'Cancel',exact:true}).click();
+  await stats.getByText('88 %',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>window.writes.length),writesBefore);
+  await stats.getByRole('button',{name:'Configure sensors'}).click();
+  await settings.getByRole('checkbox',{name:'Show Battery',exact:true}).uncheck();
+  await settings.getByRole('checkbox',{name:'Show Motion sensor',exact:true}).uncheck();
+  if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/sensor-visibility-'+width+'.png'});
+  await settings.getByRole('button',{name:'Save configuration'}).click();
+  await stats.getByText('2 sensor(s) hidden',{exact:true}).waitFor();
+  assert.equal(await stats.getByText('88 %',{exact:true}).count(),0);
+  assert.equal(await stats.getByText('binary_sensor.motion',{exact:true}).count(),0);
+  assert.equal(await stats.getByText('52 %',{exact:true}).count(),1);
+  assert.deepEqual(await page.evaluate(()=>window.raw.views[0].cards[0].layout.hardware_markers[0].hidden_sensors),['binary_sensor.motion','sensor.battery']);
+  assert.equal(await c.locator('[data-map-sensor="binary_sensor.motion"]').innerText(),'Clear');
+  assert.equal(await page.evaluate(()=>window.deviceCalls.length),0);
+  await stats.getByRole('button',{name:'Close',exact:true}).click();
+  // Recreate from persisted configuration; the choice survives reload.
+  await page.evaluate(()=>{const old=document.querySelector('nexus-dashboard'),fresh=document.createElement('nexus-dashboard');old.replaceWith(fresh);fresh.setConfig(window.raw.views[0].cards[0]);fresh.hass=window.mock});
+  await c.locator('[data-map-level]').selectOption('floor-1');
+  await c.getByRole('button',{name:'2D',exact:true}).click();
+  await c.locator('[data-act=map-inspect][data-value="motion-hub"]').click();
+  await stats.getByText('2 sensor(s) hidden',{exact:true}).waitFor();
+  assert.equal(await stats.getByText('88 %',{exact:true}).count(),0);
+  await stats.getByRole('button',{name:'Configure sensors'}).click();
+  await settings.getByRole('checkbox',{name:'Show Battery',exact:true}).check();
+  await settings.getByRole('button',{name:'Save configuration'}).click();
+  await stats.getByText('88 %',{exact:true}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.raw.views[0].cards[0].layout.hardware_markers[0].hidden_sensors),['binary_sensor.motion']);
+  assert.equal(await page.evaluate(()=>window.deviceCalls.length),0);
+
   await stats.getByRole('button',{name:'Close',exact:true}).click();
   await c.locator('[data-act=map-light][data-value="light.desk"]').click();
   assert.equal(await c.locator('.live-controls .entity-id').innerText(),'light.desk');
