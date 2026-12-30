@@ -53,6 +53,14 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
    await arrange.getByRole('button',{name:'Save order'}).click();
    assert.equal(await c.locator('.live-map-grid > .panel:first-child').evaluate(el=>getComputedStyle(el).order),'1');
   }
+  for(const position of ['top','right','bottom','left','auto']){
+   await c.getByRole('button',{name:'Arrange mobile'}).click();
+   const arrange=c.getByRole('dialog',{name:'Arrange mobile dashboard'});
+   await arrange.locator('[data-act=mobile-position][data-value='+position+']').click();
+   await arrange.getByRole('button',{name:'Save order'}).click();
+   assert.equal(await c.locator('.frame').getAttribute('data-nav-position'),position);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  }
   // Drag preview does not send until committed; multiple committed changes coalesce.
   await c.locator('#live-brightness').evaluate(el=>{el.value='61';el.dispatchEvent(new Event('input',{bubbles:true,composed:true}))});
   await page.waitForTimeout(220);
@@ -156,10 +164,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await page.waitForFunction(()=>window.calls.length===1&&!document.querySelector('nexus-dashboard').pending);
   assert.deepEqual(await page.evaluate(()=>window.calls[0]),['switch','turn_on',{},{entity_id:'switch.plug'}]);
   assert.equal(await popup.getByRole('button',{name:/Open controls/}).count(),0);
-  await popup.getByRole('combobox',{name:'Fan speed'}).selectOption('high');
+  await popup.getByRole('group',{name:'Fan speed'}).getByRole('button',{name:'high',exact:true}).click();
   await page.waitForFunction(()=>window.calls.length===2&&!document.querySelector('nexus-dashboard').pending);
   assert.deepEqual(await page.evaluate(()=>window.calls[1]),['climate','set_fan_mode',{fan_mode:'high'},{entity_id:'climate.ac'}]);
-  await popup.getByRole('button',{name:'Target humidity decrease'}).click();
+  await popup.getByRole('slider',{name:'Target humidity slider'}).evaluate(el=>{el.value='50';el.dispatchEvent(new Event('input',{bubbles:true,composed:true}));});assert.equal(await page.evaluate(()=>window.calls.length),2);await popup.getByRole('slider',{name:'Target humidity slider'}).evaluate(el=>el.dispatchEvent(new Event('change',{bubbles:true,composed:true})));
   await page.waitForFunction(()=>window.calls.length===3&&!document.querySelector('nexus-dashboard').pending);
   assert.deepEqual(await page.evaluate(()=>window.calls[2]),['humidifier','set_humidity',{humidity:50},{entity_id:'humidifier.dry'}]);
   assert.equal(await c.locator('.device-controls').getByText('humidifier.dry',{exact:true}).count(),0);
@@ -168,6 +176,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.deepEqual(await page.evaluate(()=>window.calls[3]),['humidifier','turn_off',{},{entity_id:'humidifier.dry'}]);
   await popup.getByRole('button',{name:'Close',exact:true}).click();
   assert.equal(await c.locator('h1').innerText(),'Command bridge');
+  await page.evaluate(()=>{const card=document.querySelector('nexus-dashboard');card.setConfig({type:'custom:nexus-dashboard',devices:{Kitchen:['switch.test']}});card.hass={connected:true,user:{id:'new'},states:{'switch.test':{state:'on',attributes:{friendly_name:'Test plug'}},'sensor.watts':{state:'14',attributes:{device_class:'power',unit_of_measurement:'W',friendly_name:'Plug watts'}}},callService:async(...args)=>window.calls.push(args),callWS:async m=>m.type==='config/device_registry/list'?[{id:'newplug',name:'Test plug'}]:[{entity_id:'switch.test',device_id:'newplug'},{entity_id:'sensor.watts',device_id:'newplug'}]};});
+  await c.locator('.nav button[data-value=energy]').click();
+  await c.getByText('14 W',{exact:true}).waitFor();
+  await c.getByText('Automatically linked · Plug watts',{exact:true}).waitFor();
+  await page.evaluate(()=>{const card=document.querySelector('nexus-dashboard');card.hass={...card._hass,states:{...card._hass.states,'sensor.watts':{...card._hass.states['sensor.watts'],state:'19'}}}});
+  await c.getByText('19 W',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>window.calls.length),4);
   assert.deepEqual(errors,[]);
   console.log(width+'px: direct live adjustments, multiple lights, room power, Kelvin presets, coalescing, cancel, automatic reconnection, editor, offline and failure paths passed');
   await page.close();

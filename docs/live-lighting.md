@@ -60,3 +60,7 @@ Tap a device status popup to command assigned switches directly. A placed whole 
 ## Select all lights (alpha.20)
 
 Select all lights in a multi-light room to control available assigned lights together. Only controls supported by every available member appear; temperature bounds and effects are intersected. Mixed reported values are shown as unknown rather than a single device's reading. Unavailable lights are skipped. Selecting one light or changing room returns to individual control. Arrange mobile is now visible at every size and preferences apply when the dashboard is at most 850px wide.
+
+## Alpha.21 device and navigation updates
+
+Arrange mobile includes a bar position setting (Automatic, Top, Bottom, Left, Right), saved per browser. Climate controls use setpoint dials and bounded sliders where a single temperature or humidity target is advertised. Slider changes send only on commit; mode and speed buttons send explicit selections. Power readings use manually linked sensors first. If no explicit link exists, a unique power-class sensor belonging to the same registered single-switch device is read automatically, including when the sensor is not separately placed on the map. Ambiguous multi-switch or multi-power-sensor devices need a manual association.

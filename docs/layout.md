@@ -117,3 +117,7 @@ Open a whole-device marker and choose **Configure sensors**. The separate Switch
 ### Device controls and layout usability (alpha.20)
 
 The floor plan cog is always visible to eligible administrators. Opening it enters edit mode; use Done after saving or cancelling. Search above the placement dropdown to narrow assigned and unassigned entity/device names. Tap the room first, select the matching result, and tap to place. Whole-device status contains supported climate and dehumidifier controls before readings. Configure sensors includes per-entity power protection; the device panel's Power protection cog manages all assigned controls. Protection is persisted independently of marker visibility and blocks NEXUS power commands, including climate HVAC off, across this dashboard. It is not a Home Assistant permission.
+
+### Alpha.21 device picker and symbols
+
+Click the placement field or chevron to open the combined searchable list. Type to filter friendly names, model or entity IDs, then select an assigned or unassigned result. Arrow keys and Enter work on keyboards. Device symbols are inferred from Home Assistant's reported domain, device class, climate capabilities and registry associations; unclassified devices use a generic symbol. Marker numbers and availability colours are retained.

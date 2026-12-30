@@ -87,6 +87,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   // Graphical editor: actual pointer interactions on the responsive canvas.
   await dg.locator('[data-graph=level]').selectOption('floor-2');
   const canvas=dg.locator('.graph-canvas');
+  const choose=async(kind,id)=>{await dg.locator('[data-act=placement-open][data-kind='+kind+']').click();await dg.locator('[data-act=placement-choice][data-kind='+kind+'][data-value="'+id+'"]').click()};
   async function graphPoint(x,y){
    await canvas.evaluate(el=>el.scrollIntoView({block:"center",inline:"nearest"}));
    await page.waitForFunction(()=>document.querySelector('nexus-dashboard').shadowRoot.querySelector('.graph-canvas')?._grid);
@@ -131,14 +132,14 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await dg.locator('[data-graph=level]').selectOption('floor-1');
   await dg.locator('[data-graph=room]').selectOption('Living room');
   await tool('light');
-  await dg.locator('[data-graph=light]').selectOption('light.desk');
+  await choose('light','light.desk');
   await tap(2,1);await dg.getByText('Light marker placed in draft.').waitFor();
   await tap(7,1);await dg.getByText('Selected Renamed kitchen. Choose a light and tap to place it.').waitFor();
   assert.equal(await dg.locator('[data-graph=room]').inputValue(),'Kitchen');
   await tap(2.5,1);await dg.getByText('Selected Living room. Choose a light and tap to place it.').waitFor();
-  await dg.locator('[data-graph=light]').selectOption('light.desk');
+  await choose('light','light.desk');
   await tap(2.5,1);
-  await dg.locator('[data-graph=light]').selectOption('light.bedside');
+  await choose('light','light.bedside');
   await tap(4.5,2);
   await dg.locator('[data-act=layout-graph-remove-light][data-value="1"]').click();
   await dg.getByText('Marker removed; light assignment unchanged.').waitFor();
@@ -147,23 +148,23 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await tool('window');await drag(0,1,0,3);
   await dg.locator('[data-graph=contact][aria-label="Contact sensor for Window"]').selectOption('binary_sensor.window');
   await dg.getByText('Contact sensor linked in draft.').waitFor();
-  await tool('sensor');await dg.locator('[data-graph=sensor]').selectOption('sensor.temp');await tap(1,2.5);
+  await tool('sensor');await choose('sensor','sensor.temp');await tap(1,2.5);
   await dg.getByText('Sensor marker placed in draft.').waitFor();
-  await dg.locator('[data-graph=sensor]').selectOption('binary_sensor.motion');await tap(5,3);
-  await tool('device');await dg.locator('[data-graph=device]').selectOption('switch.plug');await tap(1,1);
+  await choose('sensor','binary_sensor.motion');await tap(5,3);
+  await tool('device');await choose('device','switch.plug');await tap(1,1);
   await dg.getByText('Device marker placed in draft.').waitFor();
-  await dg.locator('[data-graph=device]').selectOption('climate.heat');await tap(3,3);
-  await tool('hardware');await dg.locator('[data-placement-search=hardware]').fill('Multi sensor');assert.equal(await dg.locator('[data-graph=hardware] option[value=plug-hub]').count(),0);await dg.locator('[data-graph=hardware]').selectOption('motion-hub');await tap(3.5,.5);
+  await choose('device','climate.heat');await tap(3,3);
+  await tool('hardware');await dg.locator('[data-placement-search=hardware]').fill('Multi sensor');assert.equal(await dg.locator('[data-act=placement-choice][data-value=plug-hub]').isVisible(),false);await dg.locator('[data-placement-search=hardware]').press('ArrowDown');await dg.locator('[data-placement-search=hardware]').press('Enter');await tap(3.5,.5);
   await dg.getByText('Whole device marker placed in draft.').waitFor();
   await dg.locator('[data-graph=room]').selectOption('Kitchen');
-  await tool('light');await dg.locator('[data-graph=light]').selectOption('light.extra');
+  await tool('light');await choose('light','light.extra');
   await tap(1,1);await dg.getByText('Selected Living room. Choose a light and tap to place it.').waitFor();
   await tap(8,1);await dg.getByText('Selected Renamed kitchen. Choose a light and tap to place it.').waitFor();
-  await dg.locator('[data-graph=light]').selectOption('light.extra');
+  await choose('light','light.extra');
   await tap(8,1);await dg.getByText('Light marker placed in draft.').waitFor();
-  await tool('sensor');await dg.locator('[data-graph=sensor]').selectOption('sensor.humidity');await tap(8,2);
+  await tool('sensor');await choose('sensor','sensor.humidity');await tap(8,2);
   await dg.getByText('Sensor marker placed in draft.').waitFor();
-  await tool('device');await tap(1,1);await dg.getByText('Selected Living room. Choose a device and tap to place it.').waitFor();await tap(8,3);await dg.getByText('Selected Renamed kitchen. Choose a device and tap to place it.').waitFor();await dg.locator('[data-graph=device]').selectOption('switch.extra');await tap(8,3);
+  await tool('device');await tap(1,1);await dg.getByText('Selected Living room. Choose a device and tap to place it.').waitFor();await tap(8,3);await dg.getByText('Selected Renamed kitchen. Choose a device and tap to place it.').waitFor();await choose('device','switch.extra');await tap(8,3);
   await dg.getByText('Device marker placed in draft.').waitFor();
   assert.equal(await page.evaluate(()=>window.raw.views[0].cards[0].lights.Kitchen),'light.kitchen');
   if(process.env.SCREENSHOT_DIR){await dg.locator('.graph-stage').scrollIntoViewIfNeeded();await page.screenshot({path:process.env.SCREENSHOT_DIR+'/layout-workbench-'+width+'.png'});}
@@ -506,11 +507,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await page.evaluate(()=>{window.mock.states['climate.heat'].attributes.temperature=20.5;document.querySelector('nexus-dashboard').hass={...window.mock}});
   assert.equal(await climatePopup.getByText('20.5 °C',{exact:true}).count(),1);
   if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/switch-heating-'+width+'.png',fullPage:true});
-  await climatePopup.getByRole('combobox',{name:'HVAC mode'}).selectOption('off');
+  await climatePopup.getByRole('group',{name:'HVAC mode'}).getByRole('button',{name:'off',exact:true}).click();
   await page.waitForFunction(()=>window.deviceCalls.length===3&&!document.querySelector('nexus-dashboard').pending);
   assert.deepEqual(await page.evaluate(()=>window.deviceCalls[2]),['climate','set_hvac_mode',{hvac_mode:'off'},{entity_id:'climate.heat'}]);
   await page.evaluate(()=>{document.querySelector('nexus-dashboard').hass={...window.mock,connected:false}});
-  assert.equal(await climatePopup.getByRole('combobox',{name:'HVAC mode'}).isDisabled(),true);
+  assert.equal(await climatePopup.getByRole('group',{name:'HVAC mode'}).getByRole('button',{name:'off',exact:true}).isDisabled(),true);
   assert.equal(await c.getByText('Home Assistant offline',{exact:true}).count(),1);
   assert.equal(await page.evaluate(()=>window.deviceCalls.length),3);
   await page.evaluate(()=>{document.querySelector('nexus-dashboard').hass={...window.mock,user:{is_admin:false}}});

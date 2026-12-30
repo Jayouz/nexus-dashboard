@@ -112,17 +112,32 @@ const NexusLive = (() => {
     }
     return {...config,devices};
   }
-  // A linked power sensor is user-selected, never inferred or summed from unrelated entities.
+  // Explicit links win. Auto-discovery requires a unique power sensor on a single-switch registered device.
   function powerMappings(config){
     const out={};for(const zone of NexusCore.zones(config)){
       const sensors=sensorIds(config,zone),links={};for(const id of deviceIds(config,zone))if(id.startsWith('switch.')){const sensor=config?.device_power?.[zone]?.[id];if(typeof sensor==='string'&&sensor.startsWith('sensor.')&&sensors.includes(sensor))links[id]=sensor;}
       if(Object.keys(links).length)out[zone]=links;
     }return out;
   }
-  function powerInfo(hass,config,zone,id){
-    const sensor=config?.device_power?.[zone]?.[id];if(!sensor||!sensorIds(config,zone).includes(sensor))return null;
-    const e=sensorInfo(hass,sensor);return e?.kind==='power'?e:{...e,value:'Unavailable'};
+  function powerInfo(hass,config,zone,id,registry){
+    const explicit=config?.device_power?.[zone]?.[id];
+    if(explicit&&sensorIds(config,zone).includes(explicit)){const e=sensorInfo(hass,explicit);return e?.kind==='power'?{...e,source:'manual'}:{...e,value:'Unavailable',source:'manual'};}
+    const device=registry?.find(d=>d.entities.includes(id));
+    if(!device||device.entities.filter(v=>v.startsWith('switch.')).length!==1)return null;
+    const candidates=device.entities.filter(v=>v.startsWith('sensor.')&&sensorInfo(hass,v)?.kind==='power');
+    if(candidates.length!==1)return null;
+    return {...sensorInfo(hass,candidates[0]),source:'registry'};
   }
+  const iconType=(hass,id,registry)=>{
+    const d=registry?.find(v=>v.id===id),a=hass?.states?.[id]?.attributes??{},domain=String(id??'').split('.')[0];
+    if(d){const types=[...new Set(d.entities.map(v=>iconType(hass,v,registry)))];return ['ac','thermostat','dehumidifier','humidifier','plug','switch','light'].find(v=>types.includes(v))??(types.length===1?types[0]:'hub')}
+    if(domain==='light')return 'light';
+    if(domain==='climate')return (Array.isArray(a.hvac_modes)?a.hvac_modes:[]).some(v=>['cool','dry','fan_only'].includes(v))?'ac':'thermostat';
+    if(domain==='humidifier')return a.device_class==='humidifier'?'humidifier':'dehumidifier';
+    if(domain==='switch'){const device=registry?.find(v=>v.entities.includes(id));return ['outlet','plug'].includes(a.device_class)||device?.entities.some(v=>sensorInfo(hass,v)?.kind==='power')?'plug':'switch'}
+    if(['sensor','binary_sensor'].includes(domain)){const kind=a.device_class;return ['door','window','opening','garage_door'].includes(kind)?'contact':['motion','occupancy','presence'].includes(kind)?'motion':kind==='temperature'?'thermostat':kind==='humidity'?'humidity':['power','energy','current','voltage'].includes(kind)?'power':kind==='battery'?'battery':kind==='smoke'?'smoke':'sensor'}
+    return 'hub';
+  };
   const hiddenPower=c=>Array.isArray(c?.power_hidden)?[...new Set(c.power_hidden.filter(NexusCore.deviceId))].sort():[];
   const powerHidden=(c,id)=>hiddenPower(c).includes(id);
   function deviceRequest(hass,config,zone,id,action,value,armed){
@@ -209,6 +224,6 @@ const NexusLive = (() => {
     if(available&&control?.domain==='climate'){if(control.current!==null)details.push(['Current temperature',control.current+' '+control.unit]);if(control.target!==null)details.push(['Target',control.target+' '+control.unit]);if(control.action)details.push(['Operating',control.action]);}
     return {id,name:name(hass,id),available,value,details};
   }
-  return {hiddenPower,powerHidden,groupInfo,groupRequest,name,label,controlConfig,registry,loadRegistry,hardwareReadings,entityReading,zones,lightId,ids,mappings,choices,info,request,roomRequest,presets,glow,roomGlow,sensorIds,sensorMappings,sensorInfo,sensorChoices,contactInfo,deviceIds,deviceMappings,deviceInfo,deviceChoices,powerMappings,powerInfo,deviceRequest};
+  return {iconType,hiddenPower,powerHidden,groupInfo,groupRequest,name,label,controlConfig,registry,loadRegistry,hardwareReadings,entityReading,zones,lightId,ids,mappings,choices,info,request,roomRequest,presets,glow,roomGlow,sensorIds,sensorMappings,sensorInfo,sensorChoices,contactInfo,deviceIds,deviceMappings,deviceInfo,deviceChoices,powerMappings,powerInfo,deviceRequest};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=NexusLive;

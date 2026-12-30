@@ -1,3 +1,11 @@
+## v0.2.0-alpha.21 — Navigation, device symbols and climate controls (unpublished)
+
+- Move the navigation bar to top, bottom, left or right, or retain automatic placement. Preferences are browser-local.
+- Distinct device and sensor symbols in the floor plan, legend and placement picker.
+- Automatically display a unique registered power sensor for a smart plug with a single switch; manual links override discovery and ambiguous readings are never guessed.
+- Combined searchable placement dropdown with keyboard support, grouped assigned/unassigned results and no-match feedback.
+- Refreshed climate controls with prominent setpoints, bounded sliders, larger step buttons and quick mode/fan/preset choices.
+
 ## v0.2.0-alpha.20 — Device controls and mobile usability (unpublished)
 
 - Always expose Arrange mobile and apply compact ordering up to 850px dashboard width.

@@ -174,3 +174,18 @@ test('power protection denies switch, humidifier and HVAC off commands but permi
  assert.equal(L.deviceRequest(h,c,'Kitchen','climate.ac','hvac','off',true),null);
  assert.equal(L.deviceRequest(h,c,'Kitchen','climate.ac','target',23,true).service,'set_temperature');
 });
+
+test('power discovery uses unique same-device sensor only, respects manual override and rejects ambiguous devices',()=>{
+ const h={states:{'switch.p':{state:'on'},'switch.other':{state:'on'},'sensor.p':{state:'15',attributes:{device_class:'power',unit_of_measurement:'W'}},'sensor.other':{state:'99',attributes:{device_class:'power',unit_of_measurement:'W'}}}};
+ const c={devices:{Kitchen:'switch.p'}},reg=[{id:'plug',entities:['switch.p','sensor.p']},{id:'other',entities:['sensor.other']}];
+ assert.equal(L.powerInfo(h,c,'Kitchen','switch.p',reg).value,'15 W');
+ assert.equal(L.powerInfo(h,c,'Kitchen','switch.p',reg).source,'registry');
+ assert.equal(L.powerInfo(h,c,'Kitchen','switch.p',[{id:'amb',entities:['switch.p','switch.other','sensor.p']}]),null);
+ assert.equal(L.powerInfo(h,c,'Kitchen','switch.p',[{id:'amb',entities:['switch.p','sensor.p','sensor.other']}]),null);
+ assert.equal(L.powerInfo(h,c,'Kitchen','switch.p',[{id:'other',entities:['sensor.p']}]),null);
+ assert.equal(L.powerInfo(h,{...c,sensors:{Kitchen:'sensor.other'},device_power:{Kitchen:{'switch.p':'sensor.other'}}},'Kitchen','switch.p',reg).value,'99 W');
+});
+test('icons distinguish device and sensor types using reported capabilities and registry',()=>{
+ const h={states:{'switch.p':{state:'on'},'sensor.p':{state:'15',attributes:{device_class:'power'}},'climate.ac':{attributes:{hvac_modes:['cool','heat']}},'climate.heat':{attributes:{hvac_modes:['heat']}},'humidifier.dry':{attributes:{device_class:'dehumidifier'}},'binary_sensor.window':{attributes:{device_class:'window'}},'sensor.rh':{attributes:{device_class:'humidity'}}}},reg=[{id:'plug',entities:['switch.p','sensor.p']}];
+ for(const [id,type] of [['plug','plug'],['switch.p','plug'],['climate.ac','ac'],['climate.heat','thermostat'],['humidifier.dry','dehumidifier'],['binary_sensor.window','contact'],['sensor.rh','humidity'],['light.strip','light']])assert.equal(L.iconType(h,id,reg),type);
+});

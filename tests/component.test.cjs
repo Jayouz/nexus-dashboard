@@ -82,3 +82,10 @@ test('popup controls target inspected device and global power protection guards 
  card.closeInspection();card.openInspection('Kitchen','humidifier.dry','device');await card.sendDevice('humidity',-1,'humidifier.dry');assert.equal(calls[1][2].humidity,50);assert.equal(calls[1][3].entity_id,'humidifier.dry');card.closeInspection();
  card.deviceZone='Kitchen';card.deviceId='switch.p';await card.sendDevice('off');assert.equal(calls.length,2);card.disconnectedCallback();
 });
+
+test('absolute climate setpoints are validated and scoped to inspected entity',async()=>{
+ const {card}=setup(),calls=[];card.setConfig({type:'custom:nexus-dashboard',devices:{Kitchen:['climate.ac','humidifier.dry']}});
+ card.hass={connected:true,states:{'climate.ac':{state:'cool',attributes:{supported_features:1,hvac_modes:['cool','off'],temperature:22,min_temp:16,max_temp:30,target_temp_step:1}},'humidifier.dry':{state:'on',attributes:{humidity:55,min_humidity:30,max_humidity:80,target_humidity_step:5}}},callService(...args){calls.push(args)}};
+ card.openInspection('Kitchen','climate.ac','device');assert.match(card.inspectionContent(),/Target temperature slider/);await card.sendDevice('target-set',25,'climate.ac');assert.equal(calls[0][2].temperature,25);await card.sendDevice('target-set',31,'climate.ac');assert.equal(calls.length,1);await card.sendDevice('humidity-set',50,'humidifier.dry');assert.equal(calls.length,1);
+ card.closeInspection();card.openInspection('Kitchen','humidifier.dry','device');await card.sendDevice('humidity-set',45,'humidifier.dry');assert.equal(calls[1][2].humidity,45);await card.sendDevice('humidity-set',44,'humidifier.dry');assert.equal(calls.length,2);card.disconnectedCallback();
+});
