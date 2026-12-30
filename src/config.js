@@ -17,6 +17,46 @@ const NexusConfig = (() => {
     return layout;
   }
   const normalize=c=>{const lights=NexusLive.mappings(c),sensors=NexusLive.sensorMappings(c),devices=NexusLive.deviceMappings(c);return {layout:pruneMarkers(NexusCore.layout(c),lights,sensors,devices),lights,sensors,devices,device_power:NexusLive.powerMappings(c),read_only_entities:monitor(c)}};
+  const markerKinds={
+    light:{field:'markers',idKey:'entity_id',mapping:'lights',ids:NexusLive.ids,normalize:NexusLive.mappings},
+    sensor:{field:'sensor_markers',idKey:'entity_id',mapping:'sensors',ids:NexusLive.sensorIds,normalize:NexusLive.sensorMappings},
+    device:{field:'device_markers',idKey:'entity_id',mapping:'devices',ids:NexusLive.deviceIds,normalize:NexusLive.deviceMappings},
+    hardware:{field:'hardware_markers',idKey:'device_id'}
+  };
+  function marker(layout,ref){
+    const spec=Object.hasOwn(markerKinds,ref?.kind)?markerKinds[ref.kind]:null;
+    if(!spec)return null;
+    const m=(layout[spec.field]??[]).find(m=>m.room===ref.room&&m[spec.idKey]===ref.id);
+    return m?{spec,m}:null;
+  }
+  function levelMarkers(layout,level){
+    return Object.entries(markerKinds).flatMap(([kind,spec])=>(layout[spec.field]??[]).flatMap((m,i)=>{
+      const p=NexusCore.stairPoint(layout.rooms,m);
+      return p?.level===level?[{kind,room:m.room,id:m[spec.idKey],x:p.x,y:p.y,index:i}]:[];
+    }));
+  }
+  // Marker edits are pure draft transactions: the registry and actual devices are untouched.
+  function editMarker(settings,ref,action,target){
+    const next=normalize(settings),l=next.layout,found=marker(l,ref);
+    if(!found||!['move','remove','unassign'].includes(action))throw Error('Select an existing marker first.');
+    const {spec,m}=found,source=m.room,whole=!spec.mapping,oldPower=next.device_power?.[source]?.[ref.id];
+    let dest=null;
+    if(action==='move'){
+      dest=l.rooms.find(r=>r.id===target?.room);
+      if(!dest||!Number.isFinite(target.x)||!Number.isFinite(target.y)||!Number.isInteger(target.x*2)||!Number.isInteger(target.y*2)||!NexusCore.interior(dest,target.x,target.y))throw Error('Place the marker inside a room.');
+      if(dest.id!==source&&marker(l,{...ref,room:dest.id}))throw Error('This device already has a marker in the destination room.');
+      Object.assign(m,{room:dest.id,x:target.x-dest.x,y:target.y-dest.y});
+    }else l[spec.field]=l[spec.field].filter(v=>v!==m);
+    if(!whole&&(action==='unassign'||(action==='move'&&dest.id!==source))){
+      const map={...next[spec.mapping],[source]:spec.ids(next,source).filter(id=>id!==ref.id)};
+      if(dest)map[dest.id]=[...new Set([...spec.ids(next,dest.id),ref.id])];
+      next[spec.mapping]=spec.normalize({...next,[spec.mapping]:map});
+      if(ref.kind==='device'&&dest&&oldPower&&NexusLive.sensorIds(next,dest.id).includes(oldPower)&&!next.device_power?.[dest.id]?.[ref.id]){
+        next.device_power={...next.device_power,[dest.id]:{...next.device_power[dest.id],[ref.id]:oldPower}};
+      }
+    }
+    return normalize(next);
+  }
   function cardIn(raw,at){
     const v=raw?.views?.[0],c=v?.cards?.[0];
     if(!Array.isArray(raw?.views)||raw.views.length!==1||v?.type!=='panel'||!Array.isArray(v.cards)||v.cards.length!==1||c?.type!=='custom:nexus-dashboard'||raw.strategy||v.strategy||
@@ -39,9 +79,10 @@ const NexusConfig = (() => {
     else if(kind==='lighting')c.lights=NexusLive.mappings({...c,lights:settings.lights});
     else if(kind==='layout'){
       const layout=NexusCore.layout(settings);
-      for(const zone of NexusCore.zones(c))if(!layout.rooms.some(r=>r.id===zone)&&NexusLive.ids(c,zone).length)throw Error('Remove assigned lights from the room before deleting it.');
-      for(const zone of NexusCore.zones(c))if(!layout.rooms.some(r=>r.id===zone)&&NexusLive.sensorIds(c,zone).length)throw Error('Remove assigned sensors from the room before deleting it.');
-      for(const zone of NexusCore.zones(c))if(!layout.rooms.some(r=>r.id===zone)&&NexusLive.deviceIds(c,zone).length)throw Error('Remove assigned switches and thermostats before deleting it.');
+      const retained={...c,lights:settings.lights??c.lights,sensors:settings.sensors??c.sensors,devices:settings.devices??c.devices};
+      for(const zone of NexusCore.zones(c))if(!layout.rooms.some(r=>r.id===zone)&&NexusLive.ids(retained,zone).length)throw Error('Remove assigned lights from the room before deleting it.');
+      for(const zone of NexusCore.zones(c))if(!layout.rooms.some(r=>r.id===zone)&&NexusLive.sensorIds(retained,zone).length)throw Error('Remove assigned sensors from the room before deleting it.');
+      for(const zone of NexusCore.zones(c))if(!layout.rooms.some(r=>r.id===zone)&&NexusLive.deviceIds(retained,zone).length)throw Error('Remove assigned switches and thermostats before deleting it.');
       // Layout placement may explicitly assign entities, including to newly created rooms.
       const combined={...c,layout,lights:settings.lights??c.lights,sensors:settings.sensors??c.sensors,devices:settings.devices??c.devices,device_power:settings.device_power??c.device_power};
       c.lights=NexusLive.mappings(combined);
@@ -72,5 +113,5 @@ const NexusConfig = (() => {
     await h.callWS({type:'lovelace/config/save',url_path:fresh.at.dashboard,config});
     return normalize(cardIn(config,fresh.at));
   }
-  return {route,allowed,normalize,monitor,entityId,cardIn,load,update,save};
+  return {route,allowed,normalize,monitor,entityId,cardIn,load,update,save,marker,levelMarkers,editMarker};
 })();

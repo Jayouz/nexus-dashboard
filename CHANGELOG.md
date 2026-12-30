@@ -1,3 +1,12 @@
+## v0.2.0-alpha.15 — Direct marker editing (unpublished)
+
+- Select a placed light, sensor, switch/heating or whole-device marker by tapping it in Move or Edit devices; drag to reposition with half-grid snapping.
+- Select from the marker picker for a keyboard/touch-friendly alternative; Reposition allows moving to another floor or room.
+- Cross-room movements transfer the selected NEXUS assignment, retain compatible power links and clear incompatible room links; duplicates are rejected.
+- Remove from map preserves an entity's room assignment; Remove from room confirms and removes only that NEXUS assignment and its marker. Whole devices use their marker as their assignment.
+- All changes are draft-only until Save configuration; Cancel restores the persisted map and assignments.
+- Added transaction and responsive pointer regression tests.
+
 ## v0.2.0-alpha.14 — Always-live Home Assistant dashboard (unpublished)
 
 - Remove manual lighting and switch/heating activation switches; explicitly mapped entities are immediately controllable when Home Assistant is connected.

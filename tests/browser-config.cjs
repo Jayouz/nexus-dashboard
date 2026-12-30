@@ -191,6 +191,57 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.ok(!JSON.stringify(saved).includes('fictional.png')&&!JSON.stringify(saved).includes('data:image'));
 
   assert.deepEqual(await page.evaluate(()=>window.raw.views[0].cards[0].lights.Kitchen),['light.kitchen','light.extra']);
+  // Reopen the saved layout. Directly drag and edit persisted device markers.
+  await layoutCog.click();
+  await dg.locator('[data-graph=level]').selectOption('floor-1');
+  await tool('move');await drag(8,3,8.5,3);
+  await dg.getByText('Device marker moved in draft.').waitFor();
+  assert.equal(await dg.locator('.selected-marker strong').innerText(),'Extra switch');
+  await drag(8.5,3,5.5,3.5);
+  await dg.getByText(/Device moved and reassigned in draft/).waitFor();
+  await dg.getByRole('button',{name:'Reposition',exact:true}).click();
+  await dg.locator('[data-graph=level]').selectOption('floor-2');await tap(2,1);
+  await dg.getByText(/Device moved and reassigned in draft/).waitFor();
+  await dg.getByRole('button',{name:'Reposition',exact:true}).click();
+  await dg.locator('[data-graph=level]').selectOption('floor-1');await tap(9,3);
+  await dg.getByText(/Device moved and reassigned in draft/).waitFor();
+  // Removal from map keeps its light assignment.
+  await tool('markers');await tap(8,1);
+  await dg.getByRole('button',{name:'Remove from map',exact:true}).click();
+  await dg.getByText('Device marker removed; room assignment unchanged.').waitFor();
+  // Unassign a sensor rather than just removing its position; cancellation is explicit.
+  await tap(8,2);
+  await dg.getByRole('button',{name:'Remove from room',exact:true}).click();
+  await dg.getByRole('button',{name:'Keep device',exact:true}).click();
+  await dg.getByRole('button',{name:'Remove from room',exact:true}).click();
+  await dg.getByRole('button',{name:'Confirm remove from room',exact:true}).click();
+  await dg.getByText('Device removed from room in draft.').waitFor();
+  // Move registered hardware without assigning or unassigning its individual sensors.
+  await tap(3.5,.5);await dg.getByRole('button',{name:'Reposition',exact:true}).click();
+  await tap(3.5,1.5);await dg.getByText('Device marker moved in draft.').waitFor();
+  await dg.getByRole('button',{name:'Reposition',exact:true}).click();await tap(3.5,.5);
+  await dg.getByText('Device marker moved in draft.').waitFor();
+  if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/marker-editor-'+width+'.png'});
+  // No configuration or service write before save. First cancel the entire draft.
+  assert.deepEqual(await page.evaluate(()=>window.raw.views[0].cards[0].layout),saved);
+  await dg.getByRole('button',{name:'Cancel',exact:true}).click();
+  assert.deepEqual(await page.evaluate(()=>window.raw.views[0].cards[0].layout),saved);
+  await layoutCog.click();await dg.locator('[data-graph=level]').selectOption('floor-1');
+  // Keyboard-accessible selection is also available; choose the extra switch.
+  await tool('markers');
+  const markerSelect=dg.locator('[data-graph=edit-marker]');
+  const option=await markerSelect.locator('option').evaluateAll(nodes=>nodes.find(o=>o.textContent.includes('Extra switch')).value);
+  await markerSelect.selectOption(option);
+  await dg.getByRole('button',{name:'Reposition',exact:true}).click();await tap(9,3);
+  await dg.getByText('Device marker moved in draft.').waitFor();
+  await tap(8,1);await dg.getByRole('button',{name:'Remove from map',exact:true}).click();
+  await tap(8,2);await dg.getByRole('button',{name:'Remove from room',exact:true}).click();await dg.getByRole('button',{name:'Confirm remove from room',exact:true}).click();
+  await dg.getByRole('button',{name:'Save configuration'}).click();await dg.waitFor({state:'hidden'});
+  const edited=await page.evaluate(()=>window.raw.views[0].cards[0]);
+  assert.deepEqual(edited.layout.device_markers.find(m=>m.entity_id==='switch.extra'),{room:'Kitchen',entity_id:'switch.extra',x:3,y:3});
+  assert.equal(edited.layout.markers.some(m=>m.entity_id==='light.extra'),false);assert.ok(edited.lights.Kitchen.includes('light.extra'));
+  assert.equal(edited.layout.sensor_markers.some(m=>m.entity_id==='sensor.humidity'),false);assert.equal(edited.sensors.Kitchen,undefined);
+  assert.equal(await page.evaluate(()=>window.deviceCalls.length),0);
   // Filter the floor plan and toggle the projection on both screen sizes.
   await c.getByRole('button',{name:'2D',exact:true}).click();
   await c.locator('[data-map-level]').selectOption('all');

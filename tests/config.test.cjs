@@ -157,3 +157,54 @@ test('layout transaction assigns entities and a whole device to a new room and r
  assert.deepEqual(clone(result.sensors),draft.sensors);assert.deepEqual(clone(result.devices),draft.devices);
  assert.equal(f.raw().views[0].cards[0].custom_setting,'keep');
 });
+
+test('marker editing moves across rooms and floors, distinguishes position removal and assignment removal',async()=>{
+ const f=fixture(),snap=await C.load(f.h,path),d=clone(snap.settings);
+ const marker={room:'Kitchen',entity_id:'light.kitchen',x:2,y:1};
+ d.layout.markers=[marker];d.layout.levels.push({id:'floor-2',name:'Upper',kind:'floor'});
+ d.layout.rooms.push({id:'room-1',name:'Studio',level:'floor-2',x:0,y:0,w:4,h:4});
+ const ref={kind:'light',room:'Kitchen',id:'light.kitchen'};
+ const moved=C.editMarker(d,ref,'move',{room:'Kitchen',x:8.5,y:2});
+ assert.deepEqual(clone(moved.layout.markers),[{...marker,x:2.5,y:2}]);assert.deepEqual(clone(moved.lights),d.lights);
+ assert.throws(()=>C.editMarker(d,ref,'move',{room:'Kitchen',x:6,y:0}),/inside a room/);
+ const transferred=C.editMarker(moved,ref,'move',{room:'room-1',x:1,y:1});
+ assert.deepEqual(clone(transferred.layout.markers),[{room:'room-1',entity_id:'light.kitchen',x:1,y:1}]);
+ assert.deepEqual(clone(transferred.lights),{'room-1':'light.kitchen'});
+ assert.deepEqual(clone(d.layout.markers),[marker]);assert.equal(d.lights.Kitchen,'light.kitchen');
+ const ref2={...ref,room:'room-1'};
+ const mapOnly=C.editMarker(transferred,ref2,'remove');assert.deepEqual(clone(mapOnly.layout.markers),[]);assert.equal(mapOnly.lights['room-1'],'light.kitchen');
+ const removed=C.editMarker(transferred,ref2,'unassign');assert.deepEqual(clone(removed.layout.markers),[]);assert.deepEqual(clone(removed.lights),{});
+ const saved=await C.save(f.h,path,snap,transferred,'layout');assert.deepEqual(clone(saved.lights),{'room-1':'light.kitchen'});assert.deepEqual(clone(saved.layout.markers),clone(transferred.layout.markers));
+});
+test('device marker removal prunes only incompatible links, whole device remains independent',()=>{
+ const d=C.normalize({lights:{Kitchen:'light.kitchen'},sensors:{Kitchen:['binary_sensor.window','sensor.power'],'Living room':['sensor.power']},devices:{Kitchen:['switch.plug']},device_power:{Kitchen:{'switch.plug':'sensor.power'}}});
+ d.layout.features=[{room:'Kitchen',kind:'window',a:[0,0],b:[2,0],sensor:'binary_sensor.window'}];
+ d.layout.sensor_markers=[{room:'Kitchen',entity_id:'binary_sensor.window',x:1,y:1},{room:'Kitchen',entity_id:'sensor.power',x:2,y:1}];
+ d.layout.device_markers=[{room:'Kitchen',entity_id:'switch.plug',x:1,y:2}];
+ d.layout.hardware_markers=[{room:'Kitchen',device_id:'device123',x:2,y:2}];
+ const sw={kind:'device',room:'Kitchen',id:'switch.plug'};
+ const move=C.editMarker(d,sw,'move',{room:'Living room',x:1,y:1});
+ assert.deepEqual(clone(move.devices),{'Living room':['switch.plug']});
+ assert.deepEqual(clone(move.device_power),{'Living room':{'switch.plug':'sensor.power'}});
+ const win=C.editMarker(d,{kind:'sensor',room:'Kitchen',id:'binary_sensor.window'},'unassign');
+ assert.equal(win.layout.features[0].kind,'window');assert.equal(win.layout.features[0].sensor,undefined);
+ assert.equal(win.device_power.Kitchen['switch.plug'],'sensor.power');
+ const sensor=C.editMarker(d,{kind:'sensor',room:'Kitchen',id:'sensor.power'},'unassign');assert.deepEqual(clone(sensor.device_power),{});
+ const hardware=C.editMarker(d,{kind:'hardware',room:'Kitchen',id:'device123'},'move',{room:'Living room',x:2,y:2});
+ assert.equal(hardware.layout.hardware_markers[0].room,'Living room');assert.deepEqual(clone(hardware.sensors),clone(d.sensors));assert.deepEqual(clone(hardware.devices),clone(d.devices));
+ const unassign=C.editMarker(hardware,{kind:'hardware',room:'Living room',id:'device123'},'unassign');assert.deepEqual(clone(unassign.layout.hardware_markers),[]);assert.deepEqual(clone(unassign.devices),clone(d.devices));
+});
+test('marker movement rejects duplicate destination marker and a stale reference',()=>{
+ const d=C.normalize({lights:{Kitchen:'light.kitchen','Living room':'light.kitchen'}});
+ d.layout.markers=[{room:'Kitchen',entity_id:'light.kitchen',x:1,y:1},{room:'Living room',entity_id:'light.kitchen',x:1,y:1}];
+ assert.throws(()=>C.editMarker(d,{kind:'light',room:'Kitchen',id:'light.kitchen'},'move',{room:'Living room',x:2,y:2}),/already has a marker/);
+ assert.throws(()=>C.editMarker(d,{kind:'light',room:'Kitchen',id:'light.not_here'},'remove'),/existing marker/);
+});
+test('explicitly unassigning final marked entity allows room deletion in the same draft',async()=>{
+ const f=fixture(),snap=await C.load(f.h,path),draft=clone(snap.settings);
+ draft.layout.markers=[{room:'Kitchen',entity_id:'light.kitchen',x:1,y:1}];
+ const clean=C.editMarker(draft,{kind:'light',room:'Kitchen',id:'light.kitchen'},'unassign');
+ clean.layout.rooms=clean.layout.rooms.filter(r=>r.id!=='Kitchen');
+ const saved=await C.save(f.h,path,snap,clean,'layout');
+ assert.equal(saved.layout.rooms.some(r=>r.id==='Kitchen'),false);assert.deepEqual(clone(saved.lights),{});
+});
