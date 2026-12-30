@@ -96,3 +96,20 @@ test('sensor adapter reads classes, units and availability without treating unkn
  assert.equal(L.sensorInfo(h,'switch.no'),null);assert.equal(L.sensorChoices(h).length,4);
  assert.equal(L.request(h,{sensors:{Kitchen:['binary_sensor.window']}},'Kitchen','on',null,true,'binary_sensor.window'),null);
 });
+
+test('switch and climate requests require explicit separate opt-in, mapping, availability and capability',()=>{
+ const h={connected:true,config:{unit_system:{temperature:'°C'}},states:{'switch.plug':{state:'off'},'climate.heat':{state:'heat',attributes:{supported_features:1,min_temp:7,max_temp:28,target_temp_step:.5,temperature:20,current_temperature:19.5,hvac_modes:['off','heat'],hvac_action:'heating'}},'climate.range':{state:'heat_cool',attributes:{supported_features:2,min_temp:10,max_temp:30,target_temp_step:1,target_temp_low:18,target_temp_high:24,hvac_modes:['off','heat_cool']}},'switch.dead':{state:'unavailable'},'sensor.power':{state:'12',attributes:{device_class:'power',unit_of_measurement:'W'}}},callService(){}};
+ const c={devices:{Kitchen:['switch.plug','climate.heat','climate.range','switch.dead','lock.no']},sensors:{Kitchen:['sensor.power']},device_power:{Kitchen:{'switch.plug':'sensor.power'}}};
+ const r=(id,action,v,armed=true)=>L.deviceRequest(h,c,'Kitchen',id,action,v,armed);
+ assert.equal(r('switch.plug','on',null,false),null);assert.equal(r('switch.dead','on'),null);assert.equal(r('lock.no','on'),null);assert.equal(r('switch.plug','hvac','heat'),null);
+ assert.deepEqual(json(r('switch.plug','on')),{domain:'switch',service:'turn_on',data:{},target:{entity_id:'switch.plug'}});
+ assert.deepEqual(json(r('climate.heat','target',20.5)).data,{temperature:20.5});
+ for(const v of [29,6,20.2,NaN,'20.5'])assert.equal(r('climate.heat','target',v),null);
+ assert.equal(r('climate.heat','hvac','cool'),null);assert.deepEqual(json(r('climate.heat','hvac','off')).data,{hvac_mode:'off'});
+ assert.deepEqual(json(r('climate.range','range',[19,24])).data,{target_temp_low:19,target_temp_high:24});
+ assert.equal(r('climate.range','range',[25,24]),null);assert.equal(r('climate.range','target',22),null);
+ assert.equal(L.deviceRequest({...h,connected:false},c,'Kitchen','switch.plug','off',null,true),null);
+ assert.equal(L.powerInfo(h,c,'Kitchen','switch.plug').value,'12 W');
+ assert.equal(L.deviceInfo(h,'climate.heat').unit,'°C');
+ assert.deepEqual(json(L.deviceMappings(c)),{Kitchen:['switch.plug','climate.heat','climate.range','switch.dead']});
+});

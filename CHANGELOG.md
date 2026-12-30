@@ -1,3 +1,10 @@
+## v0.2.0-alpha.12 — Switches, smart plugs and heating (unpublished)
+
+- Assign and place switch and climate entities; select their individual controls from the map.
+- Independent explicit live-control opt-in for switches and thermostats, preserving light-only mode and read-only sensor monitoring.
+- Optional power sensor link for smart plugs, reported HVAC modes and bounded single/range setpoints.
+- Added configuration, geometry, service validation and desktop/mobile browser tests.
+
 ## v0.2.0-alpha.11 — Windows and live sensors (unpublished)
 
 - Draw windows on room edges in the graphical editor; link assigned binary contact sensors to windows or doors.

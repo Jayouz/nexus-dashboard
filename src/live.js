@@ -71,6 +71,49 @@ const NexusLive = (() => {
   }
   const sensorChoices=hass=>Object.keys(hass?.states??{}).filter(NexusCore.sensorId).map(id=>sensorInfo(hass,id)).sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
   const contactInfo=(hass,id)=>{const e=sensorInfo(hass,id);if(!e?.available||!e.contact)return {value:'Unavailable',color:'#879bab'};return {value:e.raw==='on'?'Open':'Closed',color:e.raw==='on'?'#ffb36e':'#70e4cf'};};
+  const hvacModes=['off','heat','cool','heat_cool','auto','dry','fan_only'];
+  function deviceIds(config,zone){
+    if(!NexusCore.zones(config).includes(zone))return [];
+    return [...new Set([config?.devices?.[zone]].flat().filter(NexusCore.deviceId))];
+  }
+  function deviceMappings(config){
+    const out={};for(const zone of NexusCore.zones(config)){const list=deviceIds(config,zone);if(list.length)out[zone]=list;}return out;
+  }
+  const number=v=>typeof v==='number'&&Number.isFinite(v)?v:null;
+  function deviceInfo(hass,id){
+    if(!NexusCore.deviceId(id))return null;
+    const domain=id.split('.')[0],e=Object.hasOwn(hass?.states??{},id)?hass.states[id]:null,a=e?.attributes??{},state=e?.state;
+    const available=Boolean(hass?.connected!==false&&(domain==='switch'?['on','off'].includes(state):hvacModes.includes(state)));
+    const modes=Array.isArray(a.hvac_modes)?[...new Set(a.hvac_modes.filter(v=>hvacModes.includes(v)))]:[];
+    const min=number(a.min_temp),max=number(a.max_temp),step=number(a.target_temp_step),target=number(a.temperature),low=number(a.target_temp_low),high=number(a.target_temp_high),features=Number.isInteger(a.supported_features)?a.supported_features:0;
+    const unit=String(hass?.config?.unit_system?.temperature??a.temperature_unit??'');
+    const bounds=available&&min!==null&&max!==null&&max>min&&step!==null&&step>0;
+    return {id,domain,name:String(a.friendly_name??id),available,state:available?state:'unavailable',modes,unit,min,max,step,target,low,high,current:available?number(a.current_temperature):null,action:String(a.hvac_action??''),single:!!(bounds&&(features&1)&&target!==null&&state!=='heat_cool'&&state!=='off'),range:!!(bounds&&(features&2)&&low!==null&&high!==null&&low<=high&&['heat_cool','auto'].includes(state)),active:available&&(domain==='switch'?state==='on':['heating','cooling','drying','fan'].includes(a.hvac_action))};
+  }
+  const deviceChoices=hass=>Object.keys(hass?.states??{}).filter(NexusCore.deviceId).map(id=>deviceInfo(hass,id)).sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
+  // A linked power sensor is user-selected, never inferred or summed from unrelated entities.
+  function powerMappings(config){
+    const out={};for(const zone of NexusCore.zones(config)){
+      const sensors=sensorIds(config,zone),links={};for(const id of deviceIds(config,zone))if(id.startsWith('switch.')){const sensor=config?.device_power?.[zone]?.[id];if(typeof sensor==='string'&&sensor.startsWith('sensor.')&&sensors.includes(sensor))links[id]=sensor;}
+      if(Object.keys(links).length)out[zone]=links;
+    }return out;
+  }
+  function powerInfo(hass,config,zone,id){
+    const sensor=config?.device_power?.[zone]?.[id];if(!sensor||!sensorIds(config,zone).includes(sensor))return null;
+    const e=sensorInfo(hass,sensor);return e?.kind==='power'?e:{...e,value:'Unavailable'};
+  }
+  function deviceRequest(hass,config,zone,id,action,value,armed){
+    if(!armed||typeof hass?.callService!=='function'||hass.connected===false||!deviceIds(config,zone).includes(id))return null;
+    const e=deviceInfo(hass,id);if(!e?.available)return null;
+    const validTemp=v=>typeof v==='number'&&Number.isFinite(v)&&v>=e.min-1e-8&&v<=e.max+1e-8&&Math.abs((v-e.min)/e.step-Math.round((v-e.min)/e.step))<1e-6;
+    let service,data={};
+    if(e.domain==='switch'&&['on','off'].includes(action))service=action==='on'?'turn_on':'turn_off';
+    else if(e.domain==='climate'&&action==='hvac'&&e.modes.includes(value)){service='set_hvac_mode';data={hvac_mode:value};}
+    else if(e.domain==='climate'&&action==='target'&&e.single&&validTemp(value)){service='set_temperature';data={temperature:value};}
+    else if(e.domain==='climate'&&action==='range'&&e.range&&Array.isArray(value)&&value.length===2&&value.every(validTemp)&&value[0]<=value[1]){service='set_temperature';data={target_temp_low:value[0],target_temp_high:value[1]};}
+    else return null;
+    return {domain:e.domain,service,data,target:{entity_id:id}};
+  }
   function request(hass, config, zone, action, value, armed,selectedId) {
     if (!armed || !NexusCore.zones(config).includes(zone) || hass?.connected===false || typeof hass?.callService!=='function') return null;
     const list=ids(config,zone),id=selectedId??list[0],e=list.includes(id)?info(hass,id):null;
@@ -101,6 +144,6 @@ const NexusLive = (() => {
     if(!available.length)return null;
     return {domain:'light',service:action==='on'?'turn_on':'turn_off',data:{},target:{entity_id:available},skipped:all.length-available.length};
   }
-  return {zones,lightId,ids,mappings,choices,info,request,roomRequest,presets,glow,roomGlow,sensorIds,sensorMappings,sensorInfo,sensorChoices,contactInfo};
+  return {zones,lightId,ids,mappings,choices,info,request,roomRequest,presets,glow,roomGlow,sensorIds,sensorMappings,sensorInfo,sensorChoices,contactInfo,deviceIds,deviceMappings,deviceInfo,deviceChoices,powerMappings,powerInfo,deviceRequest};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=NexusLive;

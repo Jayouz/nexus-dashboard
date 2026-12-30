@@ -9,7 +9,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await page.goto('https://nexus.test/nexus-test/bridge');
   await page.evaluate(()=>{
    window.raw={title:'NEXUS Test',views:[{title:'Command Bridge',path:'bridge',type:'panel',cards:[{type:'custom:nexus-dashboard',lights:{Kitchen:'light.kitchen'},other:'preserve'}]}]};
-   window.writes=[];window.deviceCalls=[];window.mock={connected:true,user:{is_admin:true},states:{'light.desk':{state:'on',attributes:{friendly_name:'Desk WLED',supported_color_modes:['rgbw'],brightness:128}},'light.kitchen':{state:'off',attributes:{friendly_name:'Kitchen lamp',supported_color_modes:['onoff']}},'light.bedside':{state:'off',attributes:{friendly_name:'Bedside',supported_color_modes:['color_temp']}},'sensor.temp':{state:'21',attributes:{friendly_name:'Temperature',device_class:'temperature',unit_of_measurement:'°C'}},'binary_sensor.window':{state:'off',attributes:{friendly_name:'Window contact',device_class:'window'}},'binary_sensor.motion':{state:'off',attributes:{friendly_name:'Motion sensor',device_class:'motion'}}},async callService(...a){window.deviceCalls.push(a)},async callWS(m){
+   window.writes=[];window.deviceCalls=[];window.mock={connected:true,config:{unit_system:{temperature:'°C'}},user:{is_admin:true},states:{'light.desk':{state:'on',attributes:{friendly_name:'Desk WLED',supported_color_modes:['rgbw'],brightness:128}},'light.kitchen':{state:'off',attributes:{friendly_name:'Kitchen lamp',supported_color_modes:['onoff']}},'light.bedside':{state:'off',attributes:{friendly_name:'Bedside',supported_color_modes:['color_temp']}},'sensor.temp':{state:'21',attributes:{friendly_name:'Temperature',device_class:'temperature',unit_of_measurement:'°C'}},'binary_sensor.window':{state:'off',attributes:{friendly_name:'Window contact',device_class:'window'}},'binary_sensor.motion':{state:'off',attributes:{friendly_name:'Motion sensor',device_class:'motion'}},'switch.plug':{state:'off',attributes:{friendly_name:'Smart plug'}},'sensor.power':{state:'12.3',attributes:{friendly_name:'Plug power',device_class:'power',unit_of_measurement:'W'}},'climate.heat':{state:'heat',attributes:{friendly_name:'Radiator thermostat',supported_features:1,min_temp:7,max_temp:28,target_temp_step:.5,temperature:20,current_temperature:19.5,hvac_modes:['off','heat'],hvac_action:'heating'}}},async callService(...a){window.deviceCalls.push(a)},async callWS(m){
     if(m.type==='lovelace/dashboards/list')return [{url_path:'nexus-test',mode:'storage'}];
     if(m.type==='lovelace/config')return structuredClone(window.raw);
     if(m.type==='lovelace/config/save'){window.writes.push(structuredClone(m));window.raw=structuredClone(m.config);return null}
@@ -35,7 +35,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await visibleRoom.click();
   await dg.locator('select[data-config-zone="Living room"]').selectOption('light.desk');
   await dg.locator('select[data-config-zone="Living room"]').selectOption('light.bedside');
-  for(const id of ['sensor.temp','binary_sensor.window','binary_sensor.motion'])await dg.locator('select[data-config-sensor="Living room"]').selectOption(id);
+  for(const id of ['sensor.temp','binary_sensor.window','binary_sensor.motion','sensor.power'])await dg.locator('select[data-config-sensor="Living room"]').selectOption(id);
+  for(const id of ['switch.plug','climate.heat'])await dg.locator('select[data-config-device="Living room"]').selectOption(id);
+  await dg.locator('select[data-config-power="switch.plug"]').selectOption('sensor.power');
   await dg.getByRole('button',{name:'Save configuration'}).click();
   await dg.waitFor({state:'hidden'});
   await c.getByText('Configuration saved to Home Assistant.').waitFor();
@@ -144,6 +146,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await tool('sensor');await dg.locator('[data-graph=sensor]').selectOption('sensor.temp');await tap(1,2.5);
   await dg.getByText('Sensor marker placed in draft.').waitFor();
   await dg.locator('[data-graph=sensor]').selectOption('binary_sensor.motion');await tap(5,3);
+  await tool('device');await dg.locator('[data-graph=device]').selectOption('switch.plug');await tap(1,1);
+  await dg.getByText('Device marker placed in draft.').waitFor();
+  await dg.locator('[data-graph=device]').selectOption('climate.heat');await tap(3,3);
   if(process.env.SCREENSHOT_DIR){await dg.locator('.graph-stage').scrollIntoViewIfNeeded();await page.screenshot({path:process.env.SCREENSHOT_DIR+'/layout-workbench-'+width+'.png'});}
   await dg.locator('[data-graph=level]').selectOption('floor-2');
   // Cancel an unfinished stair placement before saving.
@@ -162,6 +167,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.equal(saved.rooms.find(r=>r.id==='room-3').points.length,6);
   assert.deepEqual(saved.rooms.find(r=>r.id==='room-4'),{id:'room-4',name:'New room',level:'floor-2',x:12,y:4,w:4,h:4});
   assert.equal(saved.features.length,3);
+  assert.deepEqual(saved.device_markers,[{room:'Living room',entity_id:'switch.plug',x:1,y:1},{room:'Living room',entity_id:'climate.heat',x:3,y:3}]);
+  assert.deepEqual(await page.evaluate(()=>window.raw.views[0].cards[0].device_power),{'Living room':{'switch.plug':'sensor.power'}});
   assert.deepEqual(saved.features.find(f=>f.kind==='window'),{room:'Living room',kind:'window',a:[0,1],b:[0,3],sensor:'binary_sensor.window'});
   assert.deepEqual(saved.sensor_markers,[{room:'Living room',entity_id:'sensor.temp',x:1,y:2.5},{room:'Living room',entity_id:'binary_sensor.motion',x:5,y:3}]);
   assert.deepEqual(saved.markers,[{room:'Living room',entity_id:'light.desk',x:2.5,y:1},{room:'Living room',entity_id:'light.bedside',x:4.5,y:2}]);
@@ -288,6 +295,42 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.notEqual(await map.evaluate(el=>el.toDataURL()),before);
   assert.equal(await page.evaluate(()=>window.deviceCalls.length),0);
   if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/live-plan-'+width+'.png',fullPage:true});
+  // Existing lighting opt-in must not arm switches or heating.
+  await c.locator('[data-act=map-control][data-value="switch.plug"]').click();
+  const devices=c.locator('.device-panel');
+  assert.equal(await devices.getByText('12.3 W',{exact:true}).count(),1);
+  assert.equal(await devices.getByRole('button',{name:'Switch on'}).isDisabled(),true);
+  await c.getByRole('button',{name:'Return to simulation'}).click();
+  await c.getByRole('button',{name:'Enable switches & heating'}).click();
+  await c.locator('[data-map-level]').selectOption('floor-1');
+  await c.getByRole('button',{name:'2D',exact:true}).click();
+  // Tap the physical marker; selection is not an action.
+  await map.scrollIntoViewIfNeeded();
+  await page.waitForFunction(()=>document.querySelector('nexus-dashboard').shadowRoot.querySelector('[data-map-canvas]')._mapHits?.some(p=>p.id==='switch.plug'));
+  const pin=await map.evaluate(el=>{const p=el._mapHits.find(p=>p.id==='switch.plug'),b=el.getBoundingClientRect();return {x:b.left+p.x,y:b.top+p.y}});
+  await page.mouse.click(pin.x,pin.y);
+  assert.equal(await devices.locator('.entity-id').innerText(),'switch.plug');
+  assert.equal(await page.evaluate(()=>window.deviceCalls.length),0);
+  await devices.getByRole('button',{name:'Switch on'}).click();
+  await page.waitForFunction(()=>window.deviceCalls.length===1&&!document.querySelector('nexus-dashboard').pending);
+  assert.deepEqual(await page.evaluate(()=>window.deviceCalls[0]),['switch','turn_on',{},{entity_id:'switch.plug'}]);
+  await page.evaluate(()=>{window.mock.states['switch.plug'].state='on';window.mock.states['sensor.power'].state='28';document.querySelector('nexus-dashboard').hass={...window.mock}});
+  assert.equal(await devices.getByText('28 W',{exact:true}).count(),1);
+  await c.locator('[data-act=map-control][data-value="climate.heat"]').click();
+  assert.equal(await devices.getByText('19.5 °C',{exact:true}).count(),1);
+  assert.equal(await devices.getByText('20 °C',{exact:true}).count(),1);
+  await devices.getByRole('button',{name:'Target temperature increase'}).click();
+  await page.waitForFunction(()=>window.deviceCalls.length===2&&!document.querySelector('nexus-dashboard').pending);
+  assert.deepEqual(await page.evaluate(()=>window.deviceCalls[1]),['climate','set_temperature',{temperature:20.5},{entity_id:'climate.heat'}]);
+  await page.evaluate(()=>{window.mock.states['climate.heat'].attributes.temperature=20.5;document.querySelector('nexus-dashboard').hass={...window.mock}});
+  assert.equal(await devices.getByText('20.5 °C',{exact:true}).count(),1);
+  if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/switch-heating-'+width+'.png',fullPage:true});
+  await devices.getByRole('combobox',{name:'HVAC mode'}).selectOption('off');
+  await page.waitForFunction(()=>window.deviceCalls.length===3&&!document.querySelector('nexus-dashboard').pending);
+  assert.deepEqual(await page.evaluate(()=>window.deviceCalls[2]),['climate','set_hvac_mode',{hvac_mode:'off'},{entity_id:'climate.heat'}]);
+  await page.evaluate(()=>{document.querySelector('nexus-dashboard').hass={...window.mock,connected:false}});
+  assert.equal(await devices.getByRole('button',{name:'Enable switches & heating'}).isDisabled(),true);
+  assert.equal(await page.evaluate(()=>window.deviceCalls.length),3);
   await page.evaluate(()=>{document.querySelector('nexus-dashboard').hass={...window.mock,user:{is_admin:false}}});
   assert.equal(await c.getByRole('button',{name:'Edit dashboard'}).count(),0);
   assert.deepEqual(errors,[]);

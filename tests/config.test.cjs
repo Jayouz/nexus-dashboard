@@ -131,3 +131,14 @@ test('sensor assignments, window links and markers persist; removing a sensor un
  assert.equal(removed.layout.features[0].sensor,undefined);assert.equal(removed.layout.features[0].kind,'window');assert.deepEqual(clone(removed.layout.sensor_markers),[]);
  assert.equal(removed.lights.Kitchen,'light.kitchen');
 });
+
+test('device placement and optional power links persist, removing assignment prunes markers',async()=>{
+ const f=fixture(),snap=await C.load(f.h,path),draft=clone(snap.settings);
+ draft.devices={Kitchen:['switch.plug','climate.heat','lock.invalid']};draft.sensors={Kitchen:['sensor.power']};draft.device_power={Kitchen:{'switch.plug':'sensor.power','climate.heat':'sensor.power'}};
+ const out=await C.save(f.h,path,snap,draft,'room','Kitchen');
+ assert.deepEqual(clone(out.devices),{Kitchen:['switch.plug','climate.heat']});assert.deepEqual(clone(out.device_power),{Kitchen:{'switch.plug':'sensor.power'}});
+ const fresh=await C.load(f.h,path),layout=clone(out);layout.layout.device_markers=[{room:'Kitchen',entity_id:'switch.plug',x:1,y:1}];
+ const saved=await C.save(f.h,path,fresh,layout,'layout');assert.deepEqual(clone(saved.layout.device_markers),layout.layout.device_markers);
+ const newer=await C.load(f.h,path);const removed=await C.save(f.h,path,newer,{...clone(newer.settings),devices:{Kitchen:['climate.heat']}},'room','Kitchen');
+ assert.deepEqual(clone(removed.layout.device_markers),[]);assert.deepEqual(clone(removed.device_power),{});assert.equal(removed.lights.Kitchen,'light.kitchen');
+});

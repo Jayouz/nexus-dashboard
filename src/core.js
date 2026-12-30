@@ -42,6 +42,7 @@ const NexusCore = (() => {
   const rectOverlap=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
   const featureSegment=(f,r)=>segment([r.x+f.a[0],r.y+f.a[1]],[r.x+f.b[0],r.y+f.b[1]]);
   const sensorId=id=>typeof id==='string'&&/^(sensor|binary_sensor)\.[a-z0-9_]+$/.test(id);
+  const deviceId=id=>typeof id==='string'&&/^(switch|climate)\.[a-z0-9_]+$/.test(id);
   const contactId=id=>typeof id==='string'&&/^binary_sensor\.[a-z0-9_]+$/.test(id);
   const covers=(s,t)=>s.k===t.k&&s.c===t.c&&s.lo<=t.lo&&s.hi>=t.hi;
   function featureFromLine(rooms,level,a,b,kind){
@@ -84,12 +85,12 @@ const NexusCore = (() => {
     });
   }
   // A marker is a room-local half-grid point; one per assigned light per room.
-  function validateMarkers(markers,rooms,sensors=false){
+  function validateMarkers(markers,rooms,sensors=false,devices=false){
     if(!Array.isArray(markers)||markers.length>512)throw Error('At most 512 markers are supported per device type.');
     const seen=new Set();
     return markers.map(m=>{
       const r=rooms.find(r=>r.id===m?.room),half=v=>Number.isFinite(v)&&Number.isInteger(v*2);
-      if(!r||!(sensors?sensorId(m.entity_id):typeof m.entity_id==='string'&&/^light\.[a-z0-9_]+$/.test(m.entity_id))||!half(m.x)||!half(m.y)||!interior(r,r.x+m.x,r.y+m.y))throw Error((sensors?'Sensor':'Light')+' markers must be inside their room.');
+      if(!r||!(devices?deviceId(m.entity_id):sensors?sensorId(m.entity_id):typeof m.entity_id==='string'&&/^light\.[a-z0-9_]+$/.test(m.entity_id))||!half(m.x)||!half(m.y)||!interior(r,r.x+m.x,r.y+m.y))throw Error((devices?'Device':sensors?'Sensor':'Light')+' markers must be inside their room.');
       const key=JSON.stringify([m.room,m.entity_id]);if(seen.has(key))throw Error('A device can have only one marker per room.');seen.add(key);
       return {room:m.room,entity_id:m.entity_id,x:m.x,y:m.y};
     });
@@ -115,7 +116,7 @@ const NexusCore = (() => {
         marks.push({...s,level:r.level});const out={room:r.id,kind:f.kind,a:[...f.a],b:[...f.b]};
         if(f.sensor!==undefined){if(!['door','window'].includes(f.kind)||!contactId(f.sensor))throw Error('Only doors and windows can link a binary sensor.');const key=JSON.stringify([r.id,f.sensor]);if(contacts.has(key))throw Error('Contact sensor already linked to an opening in this room.');contacts.add(key);out.sensor=f.sensor;}return out;
       });
-    }if(l.stairs!==undefined)result.stairs=validateStairs(l.stairs,rooms,levels);if(l.markers!==undefined)result.markers=validateMarkers(l.markers,rooms);if(l.sensor_markers!==undefined)result.sensor_markers=validateMarkers(l.sensor_markers,rooms,true);return result;
+    }if(l.stairs!==undefined)result.stairs=validateStairs(l.stairs,rooms,levels);if(l.markers!==undefined)result.markers=validateMarkers(l.markers,rooms);if(l.sensor_markers!==undefined)result.sensor_markers=validateMarkers(l.sensor_markers,rooms,true);if(l.device_markers!==undefined)result.device_markers=validateMarkers(l.device_markers,rooms,false,true);return result;
   }
   const zones=config=>layout(config).rooms.map(r=>r.id);
   const nextId=(items,prefix)=>{let n=1;while(items.some(r=>r.id===prefix+'-'+n))n++;return prefix+'-'+n;};
@@ -178,6 +179,6 @@ const NexusCore = (() => {
     if(!v||['unavailable','unknown'].includes(v.state)) return null;
     return {value:String(v.state), unit:String(v.attributes?.unit_of_measurement??''),name:String(v.attributes?.friendly_name??id)};
   }
-  return {layout,sensorId,contactId,interior,stairEndpoint,stairPoint,floorLevels,corners,edges,contains,parts,shapeFromPoints,featureFromLine,wallSegments,defaultLayout,zones,nextId,addRoom,syncRooms,initialState,metrics,editRoom,setTarget,scene,command,readEntity,palette,roomNames,effects,clamp};
+  return {layout,sensorId,deviceId,contactId,interior,stairEndpoint,stairPoint,floorLevels,corners,edges,contains,parts,shapeFromPoints,featureFromLine,wallSegments,defaultLayout,zones,nextId,addRoom,syncRooms,initialState,metrics,editRoom,setTarget,scene,command,readEntity,palette,roomNames,effects,clamp};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=NexusCore;

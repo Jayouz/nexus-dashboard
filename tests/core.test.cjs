@@ -87,3 +87,10 @@ test('read-only sensor markers validate independently of light markers',()=>{
  assert.throws(()=>C.layout({layout:{...l,sensor_markers:[{...m,x:0}]}}),/Sensor markers/);
  assert.throws(()=>C.layout({layout:{...l,sensor_markers:[{...m,entity_id:'switch.test'}]}}),/Sensor markers/);
 });
+
+test('switch and climate markers use validated room-local coordinates',()=>{
+ const l=C.defaultLayout(),m={room:'Kitchen',entity_id:'switch.plug',x:1,y:1.5};l.device_markers=[m];
+ assert.deepEqual(C.layout({layout:l}).device_markers,[m]);
+ assert.throws(()=>C.layout({layout:{...l,device_markers:[{...m,entity_id:'lock.door'}]}}),/Device markers/);
+ assert.throws(()=>C.layout({layout:{...l,device_markers:[{...m,y:0}]}}),/Device markers/);
+});
