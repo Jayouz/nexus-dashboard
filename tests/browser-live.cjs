@@ -43,15 +43,17 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
    await c.getByRole('button',{name:'Arrange mobile'}).click();
    const arrange=c.getByRole('dialog',{name:'Dashboard settings'});
    await arrange.getByRole('button',{name:'Move Floor plan up',exact:true}).click();
+   assert.equal(await page.evaluate(()=>document.querySelector('nexus-dashboard').mobileArrange.panels[0]),'map','Mobile floor plan should move first in draft');
    await arrange.getByRole('button',{name:'Move Lights up',exact:true}).click();
    await arrange.getByRole('button',{name:'Save order'}).click();
    const order=await c.locator('nav button[data-value="lighting"]').evaluate(el=>getComputedStyle(el).order);
    assert.equal(order,'1');
-   assert.equal(await c.locator('.live-map-grid > .panel:first-child').evaluate(el=>getComputedStyle(el).order),'0');
+   assert.equal(await page.evaluate(()=>document.querySelector('nexus-dashboard').mobileOrder.panels[0]),'map','Mobile floor plan should remain first after saving');
+   assert.equal(await c.locator('.floor-plan-panel').evaluate(el=>getComputedStyle(el).order),'0');
    await c.getByRole('button',{name:'Arrange mobile'}).click();
    await arrange.getByRole('button',{name:'Reset order'}).click();
    await arrange.getByRole('button',{name:'Save order'}).click();
-   assert.equal(await c.locator('.live-map-grid > .panel:first-child').evaluate(el=>getComputedStyle(el).order),'1');
+   assert.equal(await c.locator('.floor-plan-panel').evaluate(el=>getComputedStyle(el).order),'1');
   }
   for(const position of ['top','right','bottom','left','auto']){
    await c.getByRole('button',{name:'Arrange mobile'}).click();
@@ -117,6 +119,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await c.locator('[data-act=live-zone][data-value="Living room"]').click();
   await page.evaluate(()=>{window.mock={...window.mock,states:{...window.mock.states,'light.desk':{...window.mock.states['light.desk'],state:'off'}}};document.querySelector('nexus-dashboard').hass=window.mock;});
   assert.equal(await c.locator('.live-state').innerText(),'Off');
+  assert.equal(await c.locator('[data-act=live-device][data-value="light.desk"] [data-light-tile-state]').innerText(),'off');
+  assert.equal(await c.locator('[data-act=live-device][data-value="light.desk"] .map-icon svg').count(),1);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/live-'+width+'.png',fullPage:true});
   await page.evaluate(()=>{
