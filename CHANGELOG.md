@@ -1,3 +1,10 @@
+## v0.2.0-alpha.11 — Windows and live sensors (unpublished)
+
+- Draw windows on room edges in the graphical editor; link assigned binary contact sensors to windows or doors.
+- Assign and place read-only temperature, humidity, motion, contact and other sensor entities in rooms. Live sensor legends and marker states work even in demo lighting mode.
+- Use reported open/closed/unavailable states for connected openings; preserve window geometry when removing a sensor.
+- Guard sensor mappings and room deletion; validate coordinates; expand desktop and mobile regression tests.
+
 ## v0.2.0-alpha.10 — Interactive map and layout workbench (unpublished)
 
 - Tap a light marker on 2D, 3D or exploded plans to select and focus its individual live lighting controls without changing device state.

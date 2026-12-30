@@ -41,6 +41,8 @@ const NexusCore = (() => {
   }
   const rectOverlap=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
   const featureSegment=(f,r)=>segment([r.x+f.a[0],r.y+f.a[1]],[r.x+f.b[0],r.y+f.b[1]]);
+  const sensorId=id=>typeof id==='string'&&/^(sensor|binary_sensor)\.[a-z0-9_]+$/.test(id);
+  const contactId=id=>typeof id==='string'&&/^binary_sensor\.[a-z0-9_]+$/.test(id);
   const covers=(s,t)=>s.k===t.k&&s.c===t.c&&s.lo<=t.lo&&s.hi>=t.hi;
   function featureFromLine(rooms,level,a,b,kind){
     const t=segment(a,b),r=rooms.find(r=>r.level===level&&edges(corners(r)).some(([p,q])=>covers(segment(p,q),t)));
@@ -48,11 +50,11 @@ const NexusCore = (() => {
     return {room:r.id,kind,a:[a[0]-r.x,a[1]-r.y],b:[b[0]-r.x,b[1]-r.y]};
   }
   function wallSegments(rooms,features=[]){
-    const marks=features.map(f=>({f,r:rooms.find(r=>r.id===f.room)})).filter(x=>x.r).map(({f,r})=>({...featureSegment(f,r),kind:f.kind}));
+    const marks=features.map(f=>({f,r:rooms.find(r=>r.id===f.room)})).filter(x=>x.r).map(({f,r})=>({...featureSegment(f,r),kind:f.kind,...(f.sensor?{sensor:f.sensor,room:f.room}:{})}));
     const lines=rooms.flatMap(r=>edges(corners(r)).map(([a,b])=>segment(a,b))),groups=new Map(),out=[];
     for(const s of [...lines,...marks]){const key=s.k+':'+s.c;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(s);}
     for(const segs of groups.values()){const {k,c}=segs[0],ends=[...new Set(segs.flatMap(s=>[s.lo,s.hi]))].sort((a,b)=>a-b);
-      for(let i=0;i<ends.length-1;i++){const lo=ends[i],hi=ends[i+1],cover=segs.filter(s=>s.lo<=lo&&s.hi>=hi);if(!cover.some(s=>!s.kind))continue;const kind=cover.find(s=>s.kind)?.kind??'wall';out.push({a:k===0?[c,lo]:[lo,c],b:k===0?[c,hi]:[hi,c],kind});}
+      for(let i=0;i<ends.length-1;i++){const lo=ends[i],hi=ends[i+1],cover=segs.filter(s=>s.lo<=lo&&s.hi>=hi);if(!cover.some(s=>!s.kind))continue;const mark=cover.find(s=>s.kind),kind=mark?.kind??'wall';out.push({a:k===0?[c,lo]:[lo,c],b:k===0?[c,hi]:[hi,c],kind,...(mark?.sensor?{sensor:mark.sensor,room:mark.room}:{})});}
     }return out;
   }
   // Stair landings are room-local grid points, so they follow room movement.
@@ -82,13 +84,13 @@ const NexusCore = (() => {
     });
   }
   // A marker is a room-local half-grid point; one per assigned light per room.
-  function validateMarkers(markers,rooms){
-    if(!Array.isArray(markers)||markers.length>512)throw Error('At most 512 light markers are supported.');
+  function validateMarkers(markers,rooms,sensors=false){
+    if(!Array.isArray(markers)||markers.length>512)throw Error('At most 512 markers are supported per device type.');
     const seen=new Set();
     return markers.map(m=>{
       const r=rooms.find(r=>r.id===m?.room),half=v=>Number.isFinite(v)&&Number.isInteger(v*2);
-      if(!r||typeof m.entity_id!=='string'||!/^light\.[a-z0-9_]+$/.test(m.entity_id)||!half(m.x)||!half(m.y)||!interior(r,r.x+m.x,r.y+m.y))throw Error('Light markers must be inside their room.');
-      const key=JSON.stringify([m.room,m.entity_id]);if(seen.has(key))throw Error('A light can have only one marker per room.');seen.add(key);
+      if(!r||!(sensors?sensorId(m.entity_id):typeof m.entity_id==='string'&&/^light\.[a-z0-9_]+$/.test(m.entity_id))||!half(m.x)||!half(m.y)||!interior(r,r.x+m.x,r.y+m.y))throw Error((sensors?'Sensor':'Light')+' markers must be inside their room.');
+      const key=JSON.stringify([m.room,m.entity_id]);if(seen.has(key))throw Error('A device can have only one marker per room.');seen.add(key);
       return {room:m.room,entity_id:m.entity_id,x:m.x,y:m.y};
     });
   }
@@ -104,15 +106,16 @@ const NexusCore = (() => {
     const result={version:1,levels,rooms};
     if(l.features!==undefined){
       if(!Array.isArray(l.features)||l.features.length>256)throw Error('At most 256 openings and dividers are supported.');
-      const marks=[];
+      const marks=[],contacts=new Set();
       result.features=l.features.map(f=>{
         const r=rooms.find(r=>r.id===f?.room);
-        if(!r||!['door','divider'].includes(f.kind)||![f.a,f.b].every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isInteger)))throw Error('Invalid doorway or divider.');
-        const s=featureSegment(f,r);if(!edges(corners(r)).some(([a,b])=>covers(segment(a,b),s)))throw Error('Doorway or divider no longer fits its room edge.');
-        if(marks.some(m=>m.level===r.level&&m.k===s.k&&m.c===s.c&&m.lo<s.hi&&s.lo<m.hi))throw Error('Doorways and dividers cannot overlap.');
-        marks.push({...s,level:r.level});return {room:r.id,kind:f.kind,a:[...f.a],b:[...f.b]};
+        if(!r||!['door','divider','window'].includes(f.kind)||![f.a,f.b].every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isInteger)))throw Error('Invalid doorway, window or divider.');
+        const s=featureSegment(f,r);if(!edges(corners(r)).some(([a,b])=>covers(segment(a,b),s)))throw Error('Doorway, window or divider no longer fits its room edge.');
+        if(marks.some(m=>m.level===r.level&&m.k===s.k&&m.c===s.c&&m.lo<s.hi&&s.lo<m.hi))throw Error('Doorways, windows and dividers cannot overlap.');
+        marks.push({...s,level:r.level});const out={room:r.id,kind:f.kind,a:[...f.a],b:[...f.b]};
+        if(f.sensor!==undefined){if(!['door','window'].includes(f.kind)||!contactId(f.sensor))throw Error('Only doors and windows can link a binary sensor.');const key=JSON.stringify([r.id,f.sensor]);if(contacts.has(key))throw Error('Contact sensor already linked to an opening in this room.');contacts.add(key);out.sensor=f.sensor;}return out;
       });
-    }if(l.stairs!==undefined)result.stairs=validateStairs(l.stairs,rooms,levels);if(l.markers!==undefined)result.markers=validateMarkers(l.markers,rooms);return result;
+    }if(l.stairs!==undefined)result.stairs=validateStairs(l.stairs,rooms,levels);if(l.markers!==undefined)result.markers=validateMarkers(l.markers,rooms);if(l.sensor_markers!==undefined)result.sensor_markers=validateMarkers(l.sensor_markers,rooms,true);return result;
   }
   const zones=config=>layout(config).rooms.map(r=>r.id);
   const nextId=(items,prefix)=>{let n=1;while(items.some(r=>r.id===prefix+'-'+n))n++;return prefix+'-'+n;};
@@ -175,6 +178,6 @@ const NexusCore = (() => {
     if(!v||['unavailable','unknown'].includes(v.state)) return null;
     return {value:String(v.state), unit:String(v.attributes?.unit_of_measurement??''),name:String(v.attributes?.friendly_name??id)};
   }
-  return {layout,interior,stairEndpoint,stairPoint,floorLevels,corners,edges,contains,parts,shapeFromPoints,featureFromLine,wallSegments,defaultLayout,zones,nextId,addRoom,syncRooms,initialState,metrics,editRoom,setTarget,scene,command,readEntity,palette,roomNames,effects,clamp};
+  return {layout,sensorId,contactId,interior,stairEndpoint,stairPoint,floorLevels,corners,edges,contains,parts,shapeFromPoints,featureFromLine,wallSegments,defaultLayout,zones,nextId,addRoom,syncRooms,initialState,metrics,editRoom,setTarget,scene,command,readEntity,palette,roomNames,effects,clamp};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=NexusCore;

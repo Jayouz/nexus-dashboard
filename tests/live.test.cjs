@@ -87,3 +87,12 @@ test('visual glow follows reported colour, intensity, white temperature and avai
  assert.equal(g.strength,1);assert.ok(g.rgb[0]>20&&g.rgb[0]<e.rgb[0]);
  assert.equal(L.roomGlow(h,c,'Office'),null);
 });
+
+test('sensor adapter reads classes, units and availability without treating unknown as closed',()=>{
+ const h={connected:true,states:{'binary_sensor.window':{state:'on',attributes:{device_class:'window'}},'binary_sensor.motion':{state:'off',attributes:{device_class:'motion'}},'sensor.temp':{state:'21.4',attributes:{device_class:'temperature',unit_of_measurement:'°C'}},'binary_sensor.dead':{state:'unknown',attributes:{device_class:'door'}},'switch.no':{state:'on'}}};
+ assert.equal(L.sensorInfo(h,'sensor.temp').value,'21.4 °C');assert.equal(L.sensorInfo(h,'binary_sensor.motion').value,'Clear');
+ assert.equal(L.contactInfo(h,'binary_sensor.window').value,'Open');assert.equal(L.contactInfo(h,'binary_sensor.dead').value,'Unavailable');
+ assert.equal(L.contactInfo(h,'binary_sensor.motion').value,'Unavailable');assert.equal(L.contactInfo({...h,connected:false},'binary_sensor.window').value,'Unavailable');
+ assert.equal(L.sensorInfo(h,'switch.no'),null);assert.equal(L.sensorChoices(h).length,4);
+ assert.equal(L.request(h,{sensors:{Kitchen:['binary_sensor.window']}},'Kitchen','on',null,true,'binary_sensor.window'),null);
+});

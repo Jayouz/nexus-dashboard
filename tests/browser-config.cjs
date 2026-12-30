@@ -9,7 +9,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await page.goto('https://nexus.test/nexus-test/bridge');
   await page.evaluate(()=>{
    window.raw={title:'NEXUS Test',views:[{title:'Command Bridge',path:'bridge',type:'panel',cards:[{type:'custom:nexus-dashboard',lights:{Kitchen:'light.kitchen'},other:'preserve'}]}]};
-   window.writes=[];window.deviceCalls=[];window.mock={connected:true,user:{is_admin:true},states:{'light.desk':{state:'on',attributes:{friendly_name:'Desk WLED',supported_color_modes:['rgbw'],brightness:128}},'light.kitchen':{state:'off',attributes:{friendly_name:'Kitchen lamp',supported_color_modes:['onoff']}},'light.bedside':{state:'off',attributes:{friendly_name:'Bedside',supported_color_modes:['color_temp']}},'sensor.temp':{state:'21',attributes:{friendly_name:'Temperature',unit_of_measurement:'°C'}}},async callService(...a){window.deviceCalls.push(a)},async callWS(m){
+   window.writes=[];window.deviceCalls=[];window.mock={connected:true,user:{is_admin:true},states:{'light.desk':{state:'on',attributes:{friendly_name:'Desk WLED',supported_color_modes:['rgbw'],brightness:128}},'light.kitchen':{state:'off',attributes:{friendly_name:'Kitchen lamp',supported_color_modes:['onoff']}},'light.bedside':{state:'off',attributes:{friendly_name:'Bedside',supported_color_modes:['color_temp']}},'sensor.temp':{state:'21',attributes:{friendly_name:'Temperature',device_class:'temperature',unit_of_measurement:'°C'}},'binary_sensor.window':{state:'off',attributes:{friendly_name:'Window contact',device_class:'window'}},'binary_sensor.motion':{state:'off',attributes:{friendly_name:'Motion sensor',device_class:'motion'}}},async callService(...a){window.deviceCalls.push(a)},async callWS(m){
     if(m.type==='lovelace/dashboards/list')return [{url_path:'nexus-test',mode:'storage'}];
     if(m.type==='lovelace/config')return structuredClone(window.raw);
     if(m.type==='lovelace/config/save'){window.writes.push(structuredClone(m));window.raw=structuredClone(m.config);return null}
@@ -35,6 +35,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await visibleRoom.click();
   await dg.locator('select[data-config-zone="Living room"]').selectOption('light.desk');
   await dg.locator('select[data-config-zone="Living room"]').selectOption('light.bedside');
+  for(const id of ['sensor.temp','binary_sensor.window','binary_sensor.motion'])await dg.locator('select[data-config-sensor="Living room"]').selectOption(id);
   await dg.getByRole('button',{name:'Save configuration'}).click();
   await dg.waitFor({state:'hidden'});
   await c.getByText('Configuration saved to Home Assistant.').waitFor();
@@ -106,7 +107,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.equal(await dg.locator('[data-graph=room]').inputValue(),'room-5');
   await dg.locator('.graph-manage [data-act=layout-graph-delete-room]').click();
   await dg.getByRole('heading',{name:'Delete room?'}).waitFor();
-  await dg.getByText(/1 attached doorway\/divider marks/).waitFor();
+  await dg.getByText(/1 attached doorway\/divider\/window marks/).waitFor();
   await dg.getByRole('button',{name:'Keep room'}).click();
   assert.ok(await dg.locator('[data-layout-id="room-5"]').count()>0);
   await dg.locator('.graph-manage [data-act=layout-graph-delete-room]').click();
@@ -136,6 +137,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await dg.locator('[data-act=layout-graph-remove-light][data-value="1"]').click();
   await dg.getByText('Marker removed; light assignment unchanged.').waitFor();
   await tap(4.5,2);
+  // Draw a window along the Living room wall and link a contact sensor.
+  await tool('window');await drag(0,1,0,3);
+  await dg.locator('[data-graph=contact][aria-label="Contact sensor for Window"]').selectOption('binary_sensor.window');
+  await dg.getByText('Contact sensor linked in draft.').waitFor();
+  await tool('sensor');await dg.locator('[data-graph=sensor]').selectOption('sensor.temp');await tap(1,2.5);
+  await dg.getByText('Sensor marker placed in draft.').waitFor();
+  await dg.locator('[data-graph=sensor]').selectOption('binary_sensor.motion');await tap(5,3);
   if(process.env.SCREENSHOT_DIR){await dg.locator('.graph-stage').scrollIntoViewIfNeeded();await page.screenshot({path:process.env.SCREENSHOT_DIR+'/layout-workbench-'+width+'.png'});}
   await dg.locator('[data-graph=level]').selectOption('floor-2');
   // Cancel an unfinished stair placement before saving.
@@ -153,7 +161,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   const saved=await page.evaluate(()=>window.raw.views[0].cards[0].layout);
   assert.equal(saved.rooms.find(r=>r.id==='room-3').points.length,6);
   assert.deepEqual(saved.rooms.find(r=>r.id==='room-4'),{id:'room-4',name:'New room',level:'floor-2',x:12,y:4,w:4,h:4});
-  assert.equal(saved.features.length,2);
+  assert.equal(saved.features.length,3);
+  assert.deepEqual(saved.features.find(f=>f.kind==='window'),{room:'Living room',kind:'window',a:[0,1],b:[0,3],sensor:'binary_sensor.window'});
+  assert.deepEqual(saved.sensor_markers,[{room:'Living room',entity_id:'sensor.temp',x:1,y:2.5},{room:'Living room',entity_id:'binary_sensor.motion',x:5,y:3}]);
   assert.deepEqual(saved.markers,[{room:'Living room',entity_id:'light.desk',x:2.5,y:1},{room:'Living room',entity_id:'light.bedside',x:4.5,y:2}]);
   assert.deepEqual(saved.stairs,[{from:{room:'room-1',x:2,y:2},to:{room:'Living room',x:1.5,y:1.5}}]);
   assert.ok(!saved.rooms.some(r=>r.id==='room-5'));
@@ -211,6 +221,21 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await c.getByText('Configuration saved to Home Assistant.').waitFor();
   assert.equal(await page.evaluate(()=>window.raw.views[0].cards[0].lights['room-1']),'light.bedside');
   await c.getByRole('button',{name:'Done',exact:true}).click();
+  // Sensors remain live in demo, with no arming or service calls.
+  await c.locator('[data-map-level]').selectOption('floor-1');
+  await c.getByRole('button',{name:'2D',exact:true}).click();
+  assert.equal(await c.locator('[data-map-sensor="sensor.temp"]').innerText(),'21 °C');
+  assert.equal(await c.locator('[data-map-sensor="binary_sensor.window"]').innerText(),'Closed');
+  const sensorMap=c.locator('[data-map-canvas="floor-1"]');
+  await page.waitForFunction(()=>document.querySelector('nexus-dashboard').shadowRoot.querySelector('[data-map-canvas]').width>300);
+  const closed=await sensorMap.evaluate(el=>el.toDataURL());
+  await page.evaluate(()=>{window.mock.states['binary_sensor.window'].state='on';window.mock.states['binary_sensor.motion'].state='on';document.querySelector('nexus-dashboard').hass={...window.mock}});
+  assert.equal(await c.locator('[data-map-sensor="binary_sensor.window"]').innerText(),'Open');
+  assert.equal(await c.locator('[data-map-sensor="binary_sensor.motion"]').innerText(),'Detected');
+  assert.notEqual(await sensorMap.evaluate(el=>el.toDataURL()),closed);
+  if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/window-sensors-'+width+'.png',fullPage:true});
+  await page.evaluate(()=>{window.mock.states['binary_sensor.window'].state='unavailable';document.querySelector('nexus-dashboard').hass={...window.mock}});
+  assert.equal(await c.locator('[data-map-sensor="binary_sensor.window"]').innerText(),'Unavailable');
   assert.equal(await c.locator('.cog').count(),0);
   assert.equal(await page.evaluate(()=>window.deviceCalls.length),0);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);

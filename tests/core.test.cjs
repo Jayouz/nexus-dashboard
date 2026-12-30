@@ -70,3 +70,20 @@ test('light markers validate room-local half-grid positions and move with their 
  l.rooms[1].points=[[0,0],[4,0],[4,1],[1,1],[1,4],[0,4]];
  assert.throws(()=>C.layout({layout:l}),/inside their room/);
 });
+
+test('window wall marks and contact bindings validate and follow room geometry',()=>{
+ const l=C.defaultLayout(),w=C.featureFromLine(l.rooms,'floor-1',[0,1],[0,3],'window');
+ w.sensor='binary_sensor.window';l.features=[w];
+ assert.deepEqual(C.layout({layout:l}).features,[w]);
+ const part=C.wallSegments(l.rooms,l.features).find(s=>s.kind==='window');
+ assert.equal(part.sensor,'binary_sensor.window');assert.equal(part.room,'Living room');
+ assert.throws(()=>C.layout({layout:{...l,features:[{...w,sensor:'switch.window'}]}}),/binary sensor/);
+ assert.throws(()=>C.layout({layout:{...l,features:[w,{...w,kind:'door'}]}}),/cannot overlap/);
+ assert.throws(()=>C.layout({layout:{...l,features:[{...w,kind:'divider'}]}}),/Only doors and windows/);
+});
+test('read-only sensor markers validate independently of light markers',()=>{
+ const l=C.defaultLayout(),m={room:'Kitchen',entity_id:'sensor.temperature',x:1.5,y:2};l.sensor_markers=[m];
+ assert.deepEqual(C.layout({layout:l}).sensor_markers,[m]);
+ assert.throws(()=>C.layout({layout:{...l,sensor_markers:[{...m,x:0}]}}),/Sensor markers/);
+ assert.throws(()=>C.layout({layout:{...l,sensor_markers:[{...m,entity_id:'switch.test'}]}}),/Sensor markers/);
+});

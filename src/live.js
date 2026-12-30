@@ -53,6 +53,24 @@ const NexusLive = (() => {
     if(!weight)return null;
     return {rgb:[0,1,2].map(i=>Math.round(lights.reduce((n,v)=>n+v.rgb[i]*v.strength,0)/weight)),strength:Math.max(...lights.map(v=>v.strength))};
   }
+  // Read-only sensor adapter: never calls a service. Generic sensors retain their reported unit/state.
+  function sensorIds(config,zone){
+    if(!NexusCore.zones(config).includes(zone))return [];
+    return [...new Set([config?.sensors?.[zone]].flat().filter(NexusCore.sensorId))];
+  }
+  function sensorMappings(config){
+    const out={};for(const zone of NexusCore.zones(config)){const list=sensorIds(config,zone);if(list.length)out[zone]=list;}return out;
+  }
+  function sensorInfo(hass,id){
+    if(!NexusCore.sensorId(id))return null;
+    const e=Object.hasOwn(hass?.states??{},id)?hass.states[id]:null,a=e?.attributes??{},kind=String(a.device_class??''),binary=id.startsWith('binary_sensor.'),raw=e?.state;
+    const available=Boolean(hass?.connected!==false&&typeof raw==='string'&&!['unknown','unavailable'].includes(raw)&&(!binary||['on','off'].includes(raw)));
+    const contact=binary&&['door','window','opening','garage_door'].includes(kind),motion=binary&&['motion','occupancy','presence'].includes(kind);
+    let value='Unavailable';if(available){if(contact)value=raw==='on'?'Open':'Closed';else if(motion)value=raw==='on'?'Detected':'Clear';else if(binary)value=raw==='on'?'On':'Off';else value=raw+(a.unit_of_measurement?' '+a.unit_of_measurement:'');}
+    return {id,name:String(a.friendly_name??id),kind,available,raw:available?raw:null,value,contact,motion,active:available&&binary&&raw==='on',lastChanged:available?String(e.last_changed??''):''};
+  }
+  const sensorChoices=hass=>Object.keys(hass?.states??{}).filter(NexusCore.sensorId).map(id=>sensorInfo(hass,id)).sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
+  const contactInfo=(hass,id)=>{const e=sensorInfo(hass,id);if(!e?.available||!e.contact)return {value:'Unavailable',color:'#879bab'};return {value:e.raw==='on'?'Open':'Closed',color:e.raw==='on'?'#ffb36e':'#70e4cf'};};
   function request(hass, config, zone, action, value, armed,selectedId) {
     if (!armed || !NexusCore.zones(config).includes(zone) || hass?.connected===false || typeof hass?.callService!=='function') return null;
     const list=ids(config,zone),id=selectedId??list[0],e=list.includes(id)?info(hass,id):null;
@@ -83,6 +101,6 @@ const NexusLive = (() => {
     if(!available.length)return null;
     return {domain:'light',service:action==='on'?'turn_on':'turn_off',data:{},target:{entity_id:available},skipped:all.length-available.length};
   }
-  return {zones,lightId,ids,mappings,choices,info,request,roomRequest,presets,glow,roomGlow};
+  return {zones,lightId,ids,mappings,choices,info,request,roomRequest,presets,glow,roomGlow,sensorIds,sensorMappings,sensorInfo,sensorChoices,contactInfo};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=NexusLive;

@@ -113,3 +113,21 @@ test('light placement persists only for assigned entities and removal prunes sta
  assert.deepEqual(f.raw().views[0].cards[0].layout.markers,[]);
  assert.equal(f.raw().views[0].cards[0].lights.Kitchen,'light.other');
 });
+
+test('sensor assignments, window links and markers persist; removing a sensor unlinks it without deleting windows',async()=>{
+ const f=fixture(),snap=await C.load(f.h,path);
+ const out=await C.save(f.h,path,snap,{...clone(snap.settings),sensors:{Kitchen:['binary_sensor.window','sensor.temp','switch.test']}},'room','Kitchen');
+ assert.deepEqual(clone(out.sensors),{Kitchen:['binary_sensor.window','sensor.temp']});
+ const draft=clone(out),fresh=await C.load(f.h,path);
+ draft.layout.features=[{room:'Kitchen',kind:'window',a:[0,0],b:[2,0],sensor:'binary_sensor.window'}];
+ draft.layout.sensor_markers=[{room:'Kitchen',entity_id:'sensor.temp',x:1,y:1}];
+ const saved=await C.save(f.h,path,fresh,draft,'layout');
+ assert.deepEqual(clone(saved.layout.features),draft.layout.features);
+ assert.deepEqual(clone(saved.layout.sensor_markers),draft.layout.sensor_markers);
+ const reload=await C.load(f.h,path);
+ const bad=clone(reload.settings);bad.layout.rooms=bad.layout.rooms.filter(r=>r.id!=='Kitchen');bad.layout.features=[];bad.layout.sensor_markers=[];
+ await assert.rejects(C.save(f.h,path,reload,bad,'layout'),/Remove assigned lights/);
+ const removed=await C.save(f.h,path,reload,{...clone(reload.settings),sensors:{}},'room','Kitchen');
+ assert.equal(removed.layout.features[0].sensor,undefined);assert.equal(removed.layout.features[0].kind,'window');assert.deepEqual(clone(removed.layout.sensor_markers),[]);
+ assert.equal(removed.lights.Kitchen,'light.kitchen');
+});
