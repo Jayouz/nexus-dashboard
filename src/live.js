@@ -144,6 +144,34 @@ const NexusLive = (() => {
     if(!available.length)return null;
     return {domain:'light',service:action==='on'?'turn_on':'turn_off',data:{},target:{entity_id:available},skipped:all.length-available.length};
   }
-  return {zones,lightId,ids,mappings,choices,info,request,roomRequest,presets,glow,roomGlow,sensorIds,sensorMappings,sensorInfo,sensorChoices,contactInfo,deviceIds,deviceMappings,deviceInfo,deviceChoices,powerMappings,powerInfo,deviceRequest};
+  // Registry IDs, not name matching, identify all entities of one HA device.
+  function registry(devices,entities){
+    if(!Array.isArray(devices)||!Array.isArray(entities))throw Error('Device registry response unavailable.');
+    const byId=new Map();
+    for(const d of devices)if(NexusCore.hardwareId(d?.id)&&!d.disabled_by)byId.set(d.id,{id:d.id,name:String(d.name_by_user||d.name||d.id),model:[d.manufacturer,d.model].filter(v=>typeof v==='string'&&v).join(' '),entities:[]});
+    for(const e of entities)if(e&&!e.disabled_by&&!e.hidden_by&&typeof e.entity_id==='string'&&/^[a-z0-9_]+\.[a-z0-9_]+$/.test(e.entity_id)&&byId.has(e.device_id)){
+      const list=byId.get(e.device_id).entities;if(!list.includes(e.entity_id))list.push(e.entity_id);
+    }
+    return [...byId.values()].sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
+  }
+  async function loadRegistry(hass){
+    if(!hass?.states||hass.connected===false||typeof hass.callWS!=='function')throw Error('Home Assistant connection unavailable.');
+    const [devices,entities]=await Promise.all([hass.callWS({type:'config/device_registry/list'}),hass.callWS({type:'config/entity_registry/list'})]);
+    return registry(devices,entities);
+  }
+  function hardwareReadings(hass,device){
+    if(!device||!hass?.states)return [];
+    return device.entities.filter(id=>Object.hasOwn(hass.states,id)).map(id=>entityReading(hass,id));
+  }
+  function entityReading(hass,id){
+    const e=Object.hasOwn(hass?.states??{},id)?hass.states[id]:null,a=e?.attributes??{},available=!!(hass?.connected!==false&&e&&typeof e.state==='string'&&!['unknown','unavailable'].includes(e.state));
+    const sensor=sensorInfo(hass,id),light=info(hass,id),control=deviceInfo(hass,id);
+    let value=available?(sensor?.value??(light?(light.state==='on'?'On'+(light.brightness===null?'':' · '+light.brightness+'%'):'Off'):e.state+(a.unit_of_measurement?' '+a.unit_of_measurement:''))):'Unavailable';
+    const details=[];
+    if(available&&light){if(light.kelvin!==null)details.push(['White temperature',light.kelvin+' K']);if(light.effect)details.push(['Effect',light.effect]);}
+    if(available&&control?.domain==='climate'){if(control.current!==null)details.push(['Current temperature',control.current+' '+control.unit]);if(control.target!==null)details.push(['Target',control.target+' '+control.unit]);if(control.action)details.push(['Operating',control.action]);}
+    return {id,name:String(a.friendly_name??id),available,value,details};
+  }
+  return {registry,loadRegistry,hardwareReadings,entityReading,zones,lightId,ids,mappings,choices,info,request,roomRequest,presets,glow,roomGlow,sensorIds,sensorMappings,sensorInfo,sensorChoices,contactInfo,deviceIds,deviceMappings,deviceInfo,deviceChoices,powerMappings,powerInfo,deviceRequest};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=NexusLive;

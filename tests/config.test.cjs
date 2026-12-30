@@ -142,3 +142,18 @@ test('device placement and optional power links persist, removing assignment pru
  const newer=await C.load(f.h,path);const removed=await C.save(f.h,path,newer,{...clone(newer.settings),devices:{Kitchen:['climate.heat']}},'room','Kitchen');
  assert.deepEqual(clone(removed.layout.device_markers),[]);assert.deepEqual(clone(removed.device_power),{});assert.equal(removed.lights.Kitchen,'light.kitchen');
 });
+test('layout transaction assigns entities and a whole device to a new room and retains existing mappings',async()=>{
+ const f=fixture(),snap=await C.load(f.h,path),draft=clone(snap.settings);
+ draft.layout.levels.push({id:'floor-2',name:'Second floor',kind:'floor'});
+ draft.layout.rooms.push({id:'room-1',name:'Study',level:'floor-2',x:0,y:0,w:3,h:3});
+ draft.lights['room-1']='light.study';draft.sensors['room-1']=['sensor.study'];draft.devices['room-1']=['switch.study'];
+ draft.layout.markers=[{room:'room-1',entity_id:'light.study',x:1,y:1}];
+ draft.layout.sensor_markers=[{room:'room-1',entity_id:'sensor.study',x:1,y:2}];
+ draft.layout.device_markers=[{room:'room-1',entity_id:'switch.study',x:2,y:1}];
+ draft.layout.hardware_markers=[{room:'room-1',device_id:'abc123',x:2,y:2}];
+ assert.equal(f.calls.filter(m=>m.type.endsWith('/save')).length,0);
+ const result=await C.save(f.h,path,snap,draft,'layout');
+ assert.deepEqual(clone(result.layout),draft.layout);assert.deepEqual(clone(result.lights),{Kitchen:'light.kitchen','room-1':'light.study'});
+ assert.deepEqual(clone(result.sensors),draft.sensors);assert.deepEqual(clone(result.devices),draft.devices);
+ assert.equal(f.raw().views[0].cards[0].custom_setting,'keep');
+});

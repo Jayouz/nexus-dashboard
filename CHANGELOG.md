@@ -1,3 +1,11 @@
+## v0.2.0-alpha.13 — Direct placement & whole-device inspection (unpublished)
+
+- Place existing or globally unassigned light, sensor, switch and climate entities directly in a selected room; persist assignment and geometry together in the guarded layout save.
+- Add a whole Home Assistant registered device with one H marker; inspect all its visible enabled readable entities without assigning each sensor individually.
+- Tap sensor, contact, switch/thermostat, whole-device and demo light markers to open live status; live light markers retain their direct lighting-controls shortcut.
+- Registry lookup is read-only and uses existing HA connection; a whole-device marker does not change HA areas or grant control permissions. Existing entity mappings are preserved.
+- Added unit and responsive browser coverage for assignment and device statistics.
+
 ## v0.2.0-alpha.12 — Switches, smart plugs and heating (unpublished)
 
 - Assign and place switch and climate entities; select their individual controls from the map.

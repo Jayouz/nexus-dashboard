@@ -5,14 +5,14 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const nav=[['overview','⌂','Bridge'],['habitat','◇','Rooms'],['lighting','☼','Lights'],['climate','♨','Climate'],['energy','ϟ','Power'],['security','⬡','Security'],['systems','▤','Systems'],['assistant','✧','AI']];
 const titles={overview:'Command bridge',habitat:'Habitat control',lighting:'Lighting systems',climate:'Climate control',energy:'Power network',security:'Perimeter surveillance',systems:'System telemetry',assistant:'NEXUS assistant'};
 class NexusDashboard extends HTMLElement{
- constructor(){super();this.attachShadow({mode:'open'});this.s=C.initialState();this.config=NexusConfig.normalize({});this.mapLevel='all';this.mapMode='3d';this.mapStack=false;this._hass=null;this.armed=false;this.deviceArmed=false;this.deviceZone=null;this.deviceId=null;this.deviceMessage='';this.pending=false;this.powerPending=false;this.editing=false;this.configDialog=null;this.configBusy=false;this.configStatus='';this.liveZone=C.roomNames[0];this.liveId=null;this.liveDraft={};this.liveMessage='';this.adjustQueue=new Map();this.adjustTimer=null;this.adjustEpoch=0;this.adjustLast=0;this.phase=0;this._connected=false;this._click=this.click.bind(this);this._input=this.input.bind(this);this._submit=this.submit.bind(this);this._change=this.change.bind(this);this._blur=this.blurLive.bind(this);}
- setConfig(c){this.armed=false;this.deviceArmed=false;this.clearAdjustments();this.config=NexusConfig.normalize(c);this.syncLayout();if(!this.configBusy){this.configDialog=null;this.configStatus='';}if(this._connected)this.render();}
- set hass(h){const wasReady=Boolean(this._hass?.states&&this._hass.connected!==false),wasEditable=this.canEdit();this._hass=h;if(!this._connected)return;const ready=Boolean(h?.states&&h.connected!==false),sig=this.liveSignature();if((this.armed||this.deviceArmed)&&!ready){this.deviceArmed=false;this.setMode(false);return}if(this.editing&&!this.canEdit()&&!this.configBusy){this.editing=false;this.configDialog=null;this.render();return}const changed=sig!==this.liveSignatureLast;this.liveSignatureLast=sig;if(!this.configDialog&&this.armed&&changed){this.patchLive();this.live()}else if(!this.configDialog&&(wasEditable!==this.canEdit()||(!this.armed&&wasReady!==ready&&(Object.keys(this.config.lights??{}).length||Object.keys(this.config.devices??{}).length))))this.render();else{if(!this.configDialog&&changed)this.patchSensors();this.live()}}
+ constructor(){super();this.attachShadow({mode:'open'});this.s=C.initialState();this.config=NexusConfig.normalize({});this.mapLevel='all';this.mapMode='3d';this.mapStack=false;this._hass=null;this.armed=false;this.deviceArmed=false;this.deviceZone=null;this.deviceId=null;this.deviceMessage='';this.hardwareRegistry=null;this.registryError='';this.registryRequest=null;this.inspection=null;this.pending=false;this.powerPending=false;this.editing=false;this.configDialog=null;this.configBusy=false;this.configStatus='';this.liveZone=C.roomNames[0];this.liveId=null;this.liveDraft={};this.liveMessage='';this.adjustQueue=new Map();this.adjustTimer=null;this.adjustEpoch=0;this.adjustLast=0;this.phase=0;this._connected=false;this._click=this.click.bind(this);this._input=this.input.bind(this);this._submit=this.submit.bind(this);this._change=this.change.bind(this);this._blur=this.blurLive.bind(this);}
+ setConfig(c){this.armed=false;this.deviceArmed=false;this.clearAdjustments();this.config=NexusConfig.normalize(c);this.inspection=null;this.syncLayout();if(this._connected)this.ensureHardware();if(!this.configBusy){this.configDialog=null;this.configStatus='';}if(this._connected)this.render();}
+ set hass(h){const wasReady=Boolean(this._hass?.states&&this._hass.connected!==false),wasEditable=this.canEdit();if(this._hass?.user?.id!==h?.user?.id){this.hardwareRegistry=null;this.registryRequest=null;this.registryError='';this.inspection=null}if(!wasReady&&h?.states&&h.connected!==false)this.registryError='';this._hass=h;if(!this._connected)return;this.ensureHardware();this.patchInspection();const ready=Boolean(h?.states&&h.connected!==false),sig=this.liveSignature();if((this.armed||this.deviceArmed)&&!ready){this.deviceArmed=false;this.setMode(false);return}if(this.editing&&!this.canEdit()&&!this.configBusy){this.editing=false;this.configDialog=null;this.render();return}const changed=sig!==this.liveSignatureLast;this.liveSignatureLast=sig;if(!this.configDialog&&this.armed&&changed){this.patchLive();this.live()}else if(!this.configDialog&&(wasEditable!==this.canEdit()||(!this.armed&&wasReady!==ready&&(Object.keys(this.config.lights??{}).length||Object.keys(this.config.devices??{}).length))))this.render();else{if(!this.configDialog&&changed)this.patchSensors();this.live()}}
  static getConfigElement(){return document.createElement('nexus-dashboard-editor')}
  static getStubConfig(){return {lights:{}}}
  getCardSize(){return 12}
- connectedCallback(){if(this._connected)return;this._connected=true;if((this.clientWidth>0&&this.clientWidth<=650)||matchMedia('(max-width: 650px)').matches)this.mapLevel=this.config.layout.levels[0].id;this.shadowRoot.addEventListener('click',this._click);this.shadowRoot.addEventListener('input',this._input);this.shadowRoot.addEventListener('change',this._change);this.shadowRoot.addEventListener('focusout',this._blur);this.shadowRoot.addEventListener('submit',this._submit);this.observer=new ResizeObserver(()=>this.draw());this.observer.observe(this);this.timer=setInterval(()=>{this.phase++;if(!matchMedia('(prefers-reduced-motion: reduce)').matches)this.paintStrip();this.clock()},100);this.render();}
- disconnectedCallback(){this._connected=false;this.armed=false;this.deviceArmed=false;this.editing=false;this.configDialog=null;this.clearAdjustments();clearInterval(this.timer);this.observer?.disconnect();this.shadowRoot.removeEventListener('click',this._click);this.shadowRoot.removeEventListener('input',this._input);this.shadowRoot.removeEventListener('change',this._change);this.shadowRoot.removeEventListener('focusout',this._blur);this.shadowRoot.removeEventListener('submit',this._submit);}
+ connectedCallback(){if(this._connected)return;this._connected=true;this.ensureHardware();if((this.clientWidth>0&&this.clientWidth<=650)||matchMedia('(max-width: 650px)').matches)this.mapLevel=this.config.layout.levels[0].id;this.shadowRoot.addEventListener('click',this._click);this.shadowRoot.addEventListener('input',this._input);this.shadowRoot.addEventListener('change',this._change);this.shadowRoot.addEventListener('focusout',this._blur);this.shadowRoot.addEventListener('submit',this._submit);this.observer=new ResizeObserver(()=>this.draw());this.observer.observe(this);this.timer=setInterval(()=>{this.phase++;if(!matchMedia('(prefers-reduced-motion: reduce)').matches)this.paintStrip();this.clock()},100);this.render();}
+ disconnectedCallback(){this._connected=false;this.inspection=null;this.hardwareRegistry=null;this.registryRequest=null;this.armed=false;this.deviceArmed=false;this.editing=false;this.configDialog=null;this.clearAdjustments();clearInterval(this.timer);this.observer?.disconnect();this.shadowRoot.removeEventListener('click',this._click);this.shadowRoot.removeEventListener('input',this._input);this.shadowRoot.removeEventListener('change',this._change);this.shadowRoot.removeEventListener('focusout',this._blur);this.shadowRoot.removeEventListener('submit',this._submit);}
  syncLayout(){C.syncRooms(this.s,this.config);if(!this.zones().includes(this.liveZone)){this.liveZone=this.zones()[0];this.liveId=null}if(!this.config.layout.levels.some(l=>l.id===this.mapLevel))this.mapLevel='all';if(!NexusLive.deviceIds(this.config,this.deviceZone).includes(this.deviceId)){this.deviceZone=this.zones().find(z=>NexusLive.deviceIds(this.config,z).length)??null;this.deviceId=NexusLive.deviceIds(this.config,this.deviceZone)[0]??null}}
  zones(){return C.zones(this.config)}
  roomName(id,withLevel=false){const r=this.config.layout.rooms.find(r=>r.id===id);return r?(r.name+(withLevel&&this.config.layout.levels.length>1?' · '+this.config.layout.levels.find(l=>l.id===r.level).name:'')):String(id??'')}
@@ -26,12 +26,12 @@ class NexusDashboard extends HTMLElement{
  rooms(ids=this.zones()){return '<div class="rooms">'+ids.map(n=>{let r=this.s.rooms[n];return '<div class="room-wrap"><button class="room" data-act="room" data-value="'+esc(n)+'" data-on="'+r.on+'" aria-pressed="'+(this.s.selected===n)+'"><b>'+esc(this.roomName(n,true))+'</b><span>'+r.temperature+'°C · '+(r.on?r.brightness+'%':'Off')+'</span></button>'+this.gear('room',n,'Configure '+this.roomName(n,true))+'</div>'}).join('')+'</div>'}
  model(){
   const l=this.config.layout,levels=l.levels.filter(v=>this.mapLevel==='all'||v.id===this.mapLevel),legacy=!this.armed&&JSON.stringify(l)===JSON.stringify(C.defaultLayout())&&this.mapMode==='3d',floors=levels.filter(v=>v.kind==='floor'),canStack=this.mapMode==='3d'&&this.mapLevel==='all'&&floors.length>1,stacked=canStack&&this.mapStack;
-  const roomTiles=v=>(this.armed?this.mapLegend(v):this.rooms(l.rooms.filter(r=>r.level===v.id).map(r=>r.id)))+this.sensorLegend(v)+this.controlLegend(v);
+  const roomTiles=v=>(this.armed?this.mapLegend(v):this.rooms(l.rooms.filter(r=>r.level===v.id).map(r=>r.id)))+this.sensorLegend(v)+this.controlLegend(v)+this.hardwareLegend(v)+(!this.armed?this.readOnlyLightLegend(v):'');
   const stairs=v=>(l.stairs??[]).flatMap(link=>{const a=C.stairPoint(l.rooms,link.from),b=C.stairPoint(l.rooms,link.to);if(!a||!b)return [];const target=a.level===v.id?b:b.level===v.id?a:null;if(!target)return [];const level=l.levels.find(k=>k.id===target.level);return [this.btn('map-stair','Stairs → '+level.name,'data-value="'+esc(level.id)+'"')]});
   const stairNav=v=>{const buttons=stairs(v);return buttons.length?'<div class="map-stairs">'+buttons.join('')+'</div>':''};
   const levelMarkup=v=>'<div class="map-level"><h3>'+esc(v.name)+(v.kind==='building'?' · Building':'')+'</h3><div class="model"><canvas '+(legacy?'id="model"':'data-map-canvas="'+esc(v.id)+'"')+' aria-label="'+esc(v.name)+' floor plan"></canvas></div>'+stairNav(v)+roomTiles(v)+'</div>';
   const stackMarkup=stacked?'<div class="map-level"><h3>Exploded house</h3><div class="model"><canvas data-map-stack aria-label="Exploded three-dimensional floor plan" style="--stack-height:'+Math.max(440,floors.length*220)+'px"></canvas></div>'+floors.map(v=>'<div class="map-level"><h3>'+esc(v.name)+'</h3>'+stairNav(v)+roomTiles(v)+'</div>').join('')+'</div>'+levels.filter(v=>v.kind==='building').map(levelMarkup).join(''):levels.map(levelMarkup).join('');
-  return this.panel(this.head('Habitat digital twin',this.armed?'LIVE STATE':(Object.keys(this.config.sensors).length||Object.keys(this.config.devices).length)?'DEMO LIGHTS · LIVE READINGS':'SIMULATED')+this.gear('layout','','Edit layout')+'<div class="map-controls"><div class="controlrow">'+this.btn('map-mode','2D','data-value="2d" aria-pressed="'+(this.mapMode==='2d')+'"')+this.btn('map-mode','3D','data-value="3d" aria-pressed="'+(this.mapMode==='3d')+'"')+'</div><select aria-label="Floor or building" data-map-level><option value="all" '+(this.mapLevel==='all'?'selected':'')+'>All floors</option>'+l.levels.map(v=>'<option value="'+esc(v.id)+'" '+(this.mapLevel===v.id?'selected':'')+'>'+esc(v.name)+'</option>').join('')+'</select>'+(this.mapMode==='3d'?this.btn('rotate','↻ Rotate')+this.btn('walls','Walls','aria-pressed="'+this.s.walls+'"'):'')+(canStack?this.btn('map-stack','Exploded','aria-pressed="'+stacked+'"'):'')+'</div>'+(this.armed?'<p class="notice">Reported light state · illustrative glow, not measured illumination. Tap a numbered light or its list entry to open controls. Selecting a light never switches it on or off.</p>':'')+stackMarkup)
+  return this.panel(this.head('Habitat digital twin',this.armed?'LIVE STATE':(Object.keys(this.config.sensors).length||Object.keys(this.config.devices).length||(l.hardware_markers??[]).length)?'DEMO LIGHTS · LIVE READINGS':'SIMULATED')+this.gear('layout','','Edit layout')+'<div class="map-controls"><div class="controlrow">'+this.btn('map-mode','2D','data-value="2d" aria-pressed="'+(this.mapMode==='2d')+'"')+this.btn('map-mode','3D','data-value="3d" aria-pressed="'+(this.mapMode==='3d')+'"')+'</div><select aria-label="Floor or building" data-map-level><option value="all" '+(this.mapLevel==='all'?'selected':'')+'>All floors</option>'+l.levels.map(v=>'<option value="'+esc(v.id)+'" '+(this.mapLevel===v.id?'selected':'')+'>'+esc(v.name)+'</option>').join('')+'</select>'+(this.mapMode==='3d'?this.btn('rotate','↻ Rotate')+this.btn('walls','Walls','aria-pressed="'+this.s.walls+'"'):'')+(canStack?this.btn('map-stack','Exploded','aria-pressed="'+stacked+'"'):'')+'</div>'+(this.armed?'<p class="notice">Reported light state · illustrative glow, not measured illumination. Tap a numbered light to open controls. Tap other markers for readings.</p>':(l.markers?.length||l.sensor_markers?.length||l.device_markers?.length||l.hardware_markers?.length)?'<p class="notice">Tap any device marker to inspect its readings. Lighting remains simulated until enabled.</p>':'')+stackMarkup)
  }
  mapLegend(level){
   const l=this.config.layout,rooms=l.rooms.filter(r=>r.level===level.id);
@@ -45,14 +45,53 @@ class NexusDashboard extends HTMLElement{
   if(!rooms.length)return '';
   return '<div class="sensor-legend"><h3>Live sensors · read only</h3>'+rooms.map(r=>'<div class="map-legend-room"><b>'+esc(r.name)+'</b>'+NexusLive.sensorIds(this.config,r.id).map(id=>{
     const index=(l.sensor_markers??[]).findIndex(m=>m.room===r.id&&m.entity_id===id),linked=(l.features??[]).some(f=>f.room===r.id&&f.sensor===id),e=NexusLive.sensorInfo(this._hass,id);
-    return '<div class="map-light-row sensor-row"><span class="map-index">'+(index>=0?'S'+(index+1):linked?'◫':'—')+'</span><span>'+esc(e?.name??id)+'</span><span data-map-sensor="'+esc(id)+'" data-state="'+this.sensorState(e)+'">'+esc(e?.value??'Unavailable')+'</span></div>';
+    return '<button class="map-light-row sensor-row" data-act="map-inspect" data-kind="sensor" data-room="'+esc(r.id)+'" data-value="'+esc(id)+'"><span class="map-index">'+(index>=0?'S'+(index+1):linked?'◫':'—')+'</span><span>'+esc(e?.name??id)+'</span><span data-map-sensor="'+esc(id)+'" data-state="'+this.sensorState(e)+'">'+esc(e?.value??'Unavailable')+'</span></button>';
   }).join('')+'</div>').join('')+'</div>';
  }
  sensorState(e){return !e?.available?'unavailable':e.active?'active':'normal'}
  patchSensors(redraw=true){
   for(const el of this.all('[data-map-sensor]')){const e=NexusLive.sensorInfo(this._hass,el.dataset.mapSensor);el.textContent=e?.value??'Unavailable';el.dataset.state=this.sensorState(e)}
-  this.patchDevices();if(redraw)this.draw();
+  this.patchDevices();this.patchInspection();if(redraw)this.draw();
  }
+ ensureHardware(){if((this.config.layout.hardware_markers??[]).length&&!this.hardwareRegistry&&!this.registryRequest&&!this.registryError&&this._hass?.states&&this._hass.connected!==false)void this.refreshHardware()}
+ async refreshHardware(){
+  if(this.registryRequest){try{await this.registryRequest}catch{}return}
+  const h=this._hass;
+  if(!h?.states||h.connected===false||typeof h.callWS!=='function')return;
+  const task=NexusLive.loadRegistry(h);this.registryRequest=task;this.registryError='';
+  try{const list=await task;if(this.registryRequest===task&&this._connected){this.hardwareRegistry=list}}
+  catch(err){if(this.registryRequest===task){this.hardwareRegistry=null;this.registryError='Home Assistant device registry unavailable. Individual entity placement still works.'}}
+  finally{if(this.registryRequest===task){this.registryRequest=null;if(this._connected&&!this.configDialog){if(this.inspection)this.patchInspection();else this.render()}}}
+ }
+ hardware(id){return this.hardwareRegistry?.find(d=>d.id===id)}
+ hardwareLegend(level){
+  const markers=(this.config.layout.hardware_markers??[]).map((m,i)=>({m,i,r:this.config.layout.rooms.find(r=>r.id===m.room)})).filter(v=>v.r?.level===level.id);
+  return markers.length?'<div class="sensor-legend"><h3>Whole devices · live readings</h3>'+markers.map(({m,i,r})=>'<button class="map-light-row hardware-row" data-act="map-inspect" data-kind="hardware" data-room="'+esc(r.id)+'" data-value="'+esc(m.device_id)+'"><span class="map-index">H'+(i+1)+'</span><span>'+esc(this.hardware(m.device_id)?.name??'Registered device')+' · '+esc(r.name)+'</span><span>View stats ›</span></button>').join('')+'</div>':'';
+ }
+ readOnlyLightLegend(level){
+  const markers=(this.config.layout.markers??[]).map((m,i)=>({m,i,r:this.config.layout.rooms.find(r=>r.id===m.room)})).filter(v=>v.r?.level===level.id);
+  return markers.length?'<div class="sensor-legend"><h3>Light readings · read only</h3>'+markers.map(({m,i,r})=>'<button class="map-light-row" data-act="map-inspect" data-kind="light" data-room="'+esc(r.id)+'" data-value="'+esc(m.entity_id)+'"><span class="map-index">'+(i+1)+'</span><span>'+esc(NexusLive.info(this._hass,m.entity_id)?.name??m.entity_id)+'</span><span>View stats ›</span></button>').join('')+'</div>':'';
+ }
+ openInspection(room,id,kind){
+  if(this.editing||this.configDialog||this.pending||!this._connected)return;
+  const valid=kind==='hardware'?(this.config.layout.hardware_markers??[]).some(m=>m.room===room&&m.device_id===id):kind==='sensor'?NexusLive.sensorIds(this.config,room).includes(id):kind==='light'?NexusLive.ids(this.config,room).includes(id):kind==='device'&&NexusLive.deviceIds(this.config,room).includes(id);
+  if(!valid)return;
+  this.clearAdjustments();this.inspection={room,id,kind};this.render();
+  if(!this.hardwareRegistry&&!this.registryRequest)void this.refreshHardware();
+ }
+ inspectionContent(){
+  const i=this.inspection;if(!i)return '';
+  const d=i.kind==='hardware'?this.hardware(i.id):this.hardwareRegistry?.find(d=>d.entities.includes(i.id));
+  const isHardware=i.kind==='hardware',own=isHardware?null:NexusLive.entityReading(this._hass,i.id);
+  const grouped=NexusLive.hardwareReadings(this._hass,d),readings=isHardware?grouped:[own,...grouped.filter(e=>e.id!==i.id)];
+  const stat=e=>'<div class="inspect-stat"><div><b>'+esc(e.name)+'</b><small>'+esc(e.id)+'</small></div><strong class="'+(e.available?'':'unavailable')+'">'+esc(e.value)+'</strong>'+e.details.map(([k,v])=>'<div class="inspect-detail"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'</div>';
+  const linked=isHardware?[]:i.kind==='light'&&this.armed||i.kind==='device'?[i.id]:[];
+  const controlIds=isHardware?grouped.map(e=>e.id).filter(id=>(this.armed&&NexusLive.ids(this.config,i.room).includes(id))||NexusLive.deviceIds(this.config,i.room).includes(id)):linked;
+  return '<div class="inspect-heading"><span class="caption">'+esc(this.roomName(i.room,true))+' · READ ONLY</span><h3>'+esc(own?.name??d?.name??'Registered device')+'</h3>'+(d?'<p class="caption">'+esc([d.name,d.model].filter(Boolean).join(' · '))+'</p>':'')+'</div>'+(readings.length?'<div class="inspect-stats">'+readings.map(stat).join('')+'</div>':'<p class="notice">'+esc(this.registryRequest?'Loading device registry…':this.registryError||'No readable entities for this device. It may be unavailable or removed from Home Assistant.')+'</p>')+(this._hass?.connected===false?'<p class="notice">Home Assistant disconnected.</p>':'')+(controlIds.length?'<div class="inspect-actions">'+controlIds.map(id=>this.btn('inspect-controls','Open controls · '+(NexusLive.entityReading(this._hass,id).name),'data-value="'+esc(id)+'"')).join('')+'</div>':'');
+ }
+ inspectionMarkup(){return this.inspection?'<dialog class="config-dialog inspect-dialog" aria-labelledby="inspect-title"><div class="dialog-head"><h2 id="inspect-title">Device status</h2>'+this.btn('inspect-close','Close')+'</div><div class="dialog-body" data-inspection-body>'+this.inspectionContent()+'</div></dialog>':''}
+ patchInspection(){const el=this.q('[data-inspection-body]');if(el){const markup=this.inspectionContent();if(el._inspectionMarkup!==markup){el.innerHTML=markup;el._inspectionMarkup=markup}}}
+ closeInspection(){this.inspection=null;this.render()}
  deviceText(e){return !e?.available?'Unavailable':e.domain==='switch'?(e.state==='on'?'On':'Off'):e.state.replace('_',' / ')+(e.current!==null?' · '+e.current+(e.unit?' '+e.unit:''):'')}
  controlLegend(level){
   const l=this.config.layout,rooms=l.rooms.filter(r=>r.level===level.id&&NexusLive.deviceIds(this.config,r.id).length);
@@ -103,7 +142,7 @@ class NexusDashboard extends HTMLElement{
   this.clearAdjustments();this.deviceZone=room;this.deviceId=id;this.deviceMessage='';this.render();this.q('.device-controls')?.focus({preventScroll:true});this.q('.device-controls')?.scrollIntoView({block:'nearest'});
  }
  async sendDevice(action,value){
-  if(!this.deviceArmed||!this._connected||this.editing||this.configDialog||this.pending)return;
+  if(!this.deviceArmed||!this._connected||this.editing||this.configDialog||this.inspection||this.pending)return;
   const e=NexusLive.deviceInfo(this._hass,this.deviceId);
   if(['target','low','high'].includes(action)){
    const delta=Number(value);if(![-1,1].includes(delta)||!e||e.step===null)return;
@@ -130,7 +169,7 @@ class NexusDashboard extends HTMLElement{
  targetId(){const ids=NexusLive.ids(this.config,this.liveZone);return ids.includes(this.liveId)?this.liveId:ids[0]}
  roomSummary(zone){const all=NexusLive.ids(this.config,zone),entities=all.map(id=>NexusLive.info(this._hass,id));return {count:all.length,on:entities.filter(e=>e?.state==='on').length,available:entities.filter(e=>e?.available).length}}
  roomText(zone){const st=this.roomSummary(zone);return st.count?st.on+' / '+st.count+' on'+(st.available<st.count?' · '+(st.count-st.available)+' unavailable':''):'Not assigned'}
- liveSignature(){return JSON.stringify([this._hass?.connected!==false, ...this.zones().map(z=>[NexusLive.ids(this.config,z).map(id=>NexusLive.info(this._hass,id)),NexusLive.sensorIds(this.config,z).map(id=>NexusLive.sensorInfo(this._hass,id)),NexusLive.deviceIds(this.config,z).map(id=>NexusLive.deviceInfo(this._hass,id))])])}
+ liveSignature(){return JSON.stringify([this._hass?.connected!==false,...(this.config.layout.hardware_markers??[]).map(m=>NexusLive.hardwareReadings(this._hass,this.hardware(m.device_id))), ...this.zones().map(z=>[NexusLive.ids(this.config,z).map(id=>NexusLive.info(this._hass,id)),NexusLive.sensorIds(this.config,z).map(id=>NexusLive.sensorInfo(this._hass,id)),NexusLive.deviceIds(this.config,z).map(id=>NexusLive.deviceInfo(this._hass,id))])])}
  clearAdjustments(){
   if(this.adjustTimer!=null)clearTimeout(this.adjustTimer);
   this.adjustTimer=null;this.adjustQueue.clear();this.adjustEpoch++;this.liveDraft={};
@@ -168,7 +207,7 @@ class NexusDashboard extends HTMLElement{
   this.patchSensors();
  }
  queueAdjustment(action,value){
-  if(!this.armed||this.editing||this.powerPending||!this._connected||!['brightness','color','temperature','effect'].includes(action))return;
+  if(!this.armed||this.editing||this.inspection||this.powerPending||!this._connected||!['brightness','color','temperature','effect'].includes(action))return;
   const r=NexusLive.request(this._hass,this.config,this.liveZone,action,value,this.armed,this.targetId());
   if(!r)return;
   this.liveDraft[action]=value;
@@ -261,7 +300,7 @@ class NexusDashboard extends HTMLElement{
     const snapshot=await NexusConfig.load(this._hass,this.pagePath());
     if(this.configDialog!==d||!this._connected)return;
     if(JSON.stringify(NexusConfig.normalize(this.config))!==JSON.stringify(snapshot.settings))throw Error('Dashboard settings changed. Refresh the page before editing.');
-    d.snapshot=snapshot;d.draft=JSON.parse(JSON.stringify(snapshot.settings));
+    d.snapshot=snapshot;d.draft=JSON.parse(JSON.stringify(snapshot.settings));if(kind==='layout')await this.refreshHardware();
   }catch(err){d.error=String(err?.message??err)}
   finally{if(this.configDialog===d){d.loading=false;this.render()}}
  }
@@ -286,11 +325,11 @@ class NexusDashboard extends HTMLElement{
  graphView(d){const st=this.graphState(d),rooms=d.draft.layout.rooms.filter(r=>r.level===st.level);if(!st.views[st.level])st.views[st.level]={w:Math.min(1000,Math.max(16,...rooms.map(r=>r.x+r.w+5).filter(Number.isFinite))),h:Math.min(1000,Math.max(12,...rooms.map(r=>r.y+r.h+5).filter(Number.isFinite)))};return st.views[st.level]}
  graphMarkup(d,disabled){
   const g=this.graphState(d),l=d.draft.layout,rooms=l.rooms.filter(r=>r.level===g.level),selected=rooms.find(r=>r.id===g.room),features=(l.features??[]).map((f,i)=>({f,i,r:rooms.find(r=>r.id===f.room)})).filter(v=>v.r);
-  const activeLevel=l.levels.find(v=>v.id===g.level),deleteReason=!selected?'Select a room first.':l.rooms.length<=1?'At least one room is required.':NexusLive.ids(this.config,selected.id).length?'Remove assigned lights before deleting this room.':NexusLive.sensorIds(this.config,selected.id).length?'Remove assigned sensors before deleting this room.':NexusLive.deviceIds(this.config,selected.id).length?'Remove assigned switches and thermostats before deleting this room.':(g.outline.length||g.stairFrom)?'Finish or cancel the current drawing first.':'';
-  const tools=[['Geometry',[['move','Move','↔'],['resize','Resize','↘'],['rect','Draw room','□'],['outline','Draw outline','◇'],['redraw','Redraw room','✎']]],['Connections',[['door','Doorway','│'],['window','Window','◫'],['divider','Divider','┄'],['stairs','Stairs','↕']]],['Devices',[['light','Place light','☼'],['sensor','Place sensor','◇'],['device','Place device','ϟ']]]];
+  const activeLevel=l.levels.find(v=>v.id===g.level),deleteReason=!selected?'Select a room first.':l.rooms.length<=1?'At least one room is required.':NexusLive.ids(d.draft,selected.id).length?'Remove assigned lights before deleting this room.':NexusLive.sensorIds(d.draft,selected.id).length?'Remove assigned sensors before deleting this room.':NexusLive.deviceIds(d.draft,selected.id).length?'Remove assigned switches and thermostats before deleting this room.':(l.hardware_markers??[]).some(m=>m.room===selected.id)?'Remove whole-device assignments first.':(g.outline.length||g.stairFrom)?'Finish or cancel the current drawing first.':'';
+  const tools=[['Geometry',[['move','Move','↔'],['resize','Resize','↘'],['rect','Draw room','□'],['outline','Draw outline','◇'],['redraw','Redraw room','✎']]],['Connections',[['door','Doorway','│'],['window','Window','◫'],['divider','Divider','┄'],['stairs','Stairs','↕']]],['Devices',[['light','Place light','☼'],['sensor','Place sensor','◇'],['device','Place switch / heating','ϟ'],['hardware','Place whole device','⬡']]]];
   const toolMarkup=tools.map(([name,items])=>'<div class="tool-group"><span class="tool-group-name">'+name+'</span><div class="tool-buttons">'+items.map(([k,n,ico])=>'<button class="action graph-tool" data-act="layout-graph-tool" data-value="'+k+'" aria-pressed="'+(g.tool===k)+'" '+(disabled||(k==='redraw'&&!selected)||(k==='stairs'&&(activeLevel.kind!=='floor'||C.floorLevels(l).length<2))?'disabled':'')+'><span aria-hidden="true">'+ico+'</span>'+esc(n)+'</button>').join('')+'</div></div>').join('');
-  const help={move:'Drag a room to move it. Tap to select.',resize:'Drag the lower-right corner of a rectangular room.',rect:'Drag from one grid corner to the opposite corner.',outline:'Tap each right-angle corner, then Finish outline.',redraw:'Select a room, tap its new corners, then Finish outline. Its ID stays unchanged.',door:'Drag along a room edge to mark an opening.',window:'Drag along a room edge to mark a window. Link a contact sensor in the openings list below.',sensor:'Select a room and assigned sensor, then tap inside the room to place its marker.',device:'Select an assigned switch or thermostat and tap inside its room to place or move it.',divider:'Drag along a room edge to mark an open room divider.',stairs:g.stairFrom?'Choose a different house floor and tap the destination landing.':'Tap a stair landing inside a room, then choose another floor.',light:'Select a room and assigned light, then tap inside that room to place or move its marker.'};
-  return '<section class="graph-editor"><div class="graph-pickers"><label>Editing level<select aria-label="Editing level" data-graph="level" '+disabled+'>'+l.levels.map(v=>'<option value="'+esc(v.id)+'" '+(v.id===g.level?'selected':'')+'>'+esc(v.name)+'</option>').join('')+'</select></label><label>Selected room<select aria-label="Selected layout room" data-graph="room" '+disabled+'><option value="">Select room</option>'+rooms.map(r=>'<option value="'+esc(r.id)+'" '+(r.id===g.room?'selected':'')+'>'+esc(r.name)+'</option>').join('')+'</select></label><label>Level type<select aria-label="Editing level type" data-graph="kind" '+(disabled||g.outline.length||g.stairFrom?'disabled':'')+'><option value="floor" '+(activeLevel.kind==='floor'?'selected':'')+'>Floor</option><option value="building" '+(activeLevel.kind==='building'?'selected':'')+'>Detached building</option></select></label></div><div class="graph-tools graph-manage">'+this.btn('layout-add-level','New floor / building',disabled||l.levels.length>=16||g.outline.length||g.stairFrom?'disabled':'')+this.btn('layout-graph-delete-room','Delete room','title="'+esc(deleteReason||'Delete the selected room from the draft')+'" '+(disabled||deleteReason?'disabled':''))+'</div><div class="graph-toolbar">'+toolMarkup+'</div><div class="graph-workspace"><div class="graph-stage"><div class="graph-stage-head"><strong>'+esc(activeLevel.name)+'</strong><span>'+rooms.length+' '+(rooms.length===1?'room':'rooms')+' · '+(activeLevel.kind==='building'?'Building':'Floor')+'</span></div><canvas class="graph-canvas" aria-label="Graphical room layout editor"></canvas><div class="graph-key"><span> <i class="key-room"></i> Room</span><span><i class="key-door"></i> Doorway</span><span><i class="key-window"></i> Window</span><span><i class="key-divider"></i> Divider</span><span><i class="key-stair"></i> Stairs</span><span><i class="key-light"></i> Light</span><span><i class="key-sensor"></i> Sensor</span><span><i class="key-device"></i> Device</span></div></div><div class="graph-inspector"><div class="graph-inspector-head"><span class="caption">Active tool</span><strong>'+esc(tools.flatMap(t=>t[1]).find(t=>t[0]===g.tool)?.[1]??'Move')+'</strong></div><p class="notice">'+esc(help[g.tool])+'</p><div class="graph-detail"><span>Snap</span><b>'+(['light','sensor','device','stairs'].includes(g.tool)?'½':'1')+' grid unit</b></div><div class="graph-detail"><span>Selected</span><b>'+esc(selected?.name??'None')+'</b></div>'+this.markerPicker(d,disabled)+this.sensorPicker(d,disabled)+this.devicePicker(d,disabled)+'<div class="graph-tools graph-view-tools">'+this.btn('layout-graph-fit','Fit grid',disabled)+this.btn('layout-graph-expand','Expand grid',disabled)+(['outline','redraw'].includes(g.tool)?this.btn('layout-graph-finish','Finish outline',disabled||g.outline.length<4?'disabled':'')+this.btn('layout-graph-undo','Undo corner',disabled||!g.outline.length?'disabled':'')+this.btn('layout-graph-cancel-outline','Cancel outline',disabled||!g.outline.length?'disabled':''):'')+(g.stairFrom?this.btn('layout-graph-cancel-stair','Cancel stair connection',disabled):'')+'</div><p class="graph-status" role="status">'+esc(g.notice||'Draft only · Save configuration to retain changes.')+'</p></div></div><div class="graph-reference"><div class="graph-tools"><label class="graph-upload">Trace image (optional)<input type="file" accept="image/png,image/jpeg,image/webp" data-graph="image" '+disabled+'></label>'+this.btn('layout-graph-clear-image','Remove image',disabled||!g.images[g.level]?'disabled':'')+'</div><p class="caption">Trace images stay in this editor and are never saved or uploaded.</p></div>'+this.stairList(d,disabled)+this.markerList(d,disabled)+this.sensorMarkerList(d,disabled)+this.deviceMarkerList(d,disabled)+this.featureList(d,features,disabled)+'</section>';
+  const help={move:'Drag a room to move it. Tap to select.',resize:'Drag the lower-right corner of a rectangular room.',rect:'Drag from one grid corner to the opposite corner.',outline:'Tap each right-angle corner, then Finish outline.',redraw:'Select a room, tap its new corners, then Finish outline. Its ID stays unchanged.',door:'Drag along a room edge to mark an opening.',window:'Drag along a room edge to mark a window. Link a contact sensor in the openings list below.',sensor:'Choose an assigned or unassigned sensor, then tap inside the room.',device:'Choose a switch or thermostat and tap inside the room.',hardware:'Choose a registered Home Assistant device, then tap inside the room. All its readings share one marker.',divider:'Drag along a room edge to mark an open room divider.',stairs:g.stairFrom?'Choose a different house floor and tap the destination landing.':'Tap a stair landing inside a room, then choose another floor.',light:'Choose an assigned or unassigned light, then tap inside the room to assign and place it.'};
+  return '<section class="graph-editor"><div class="graph-pickers"><label>Editing level<select aria-label="Editing level" data-graph="level" '+disabled+'>'+l.levels.map(v=>'<option value="'+esc(v.id)+'" '+(v.id===g.level?'selected':'')+'>'+esc(v.name)+'</option>').join('')+'</select></label><label>Selected room<select aria-label="Selected layout room" data-graph="room" '+disabled+'><option value="">Select room</option>'+rooms.map(r=>'<option value="'+esc(r.id)+'" '+(r.id===g.room?'selected':'')+'>'+esc(r.name)+'</option>').join('')+'</select></label><label>Level type<select aria-label="Editing level type" data-graph="kind" '+(disabled||g.outline.length||g.stairFrom?'disabled':'')+'><option value="floor" '+(activeLevel.kind==='floor'?'selected':'')+'>Floor</option><option value="building" '+(activeLevel.kind==='building'?'selected':'')+'>Detached building</option></select></label></div><div class="graph-tools graph-manage">'+this.btn('layout-add-level','New floor / building',disabled||l.levels.length>=16||g.outline.length||g.stairFrom?'disabled':'')+this.btn('layout-graph-delete-room','Delete room','title="'+esc(deleteReason||'Delete the selected room from the draft')+'" '+(disabled||deleteReason?'disabled':''))+'</div><div class="graph-toolbar">'+toolMarkup+'</div><div class="graph-workspace"><div class="graph-stage"><div class="graph-stage-head"><strong>'+esc(activeLevel.name)+'</strong><span>'+rooms.length+' '+(rooms.length===1?'room':'rooms')+' · '+(activeLevel.kind==='building'?'Building':'Floor')+'</span></div><canvas class="graph-canvas" aria-label="Graphical room layout editor"></canvas><div class="graph-key"><span> <i class="key-room"></i> Room</span><span><i class="key-door"></i> Doorway</span><span><i class="key-window"></i> Window</span><span><i class="key-divider"></i> Divider</span><span><i class="key-stair"></i> Stairs</span><span><i class="key-light"></i> Light</span><span><i class="key-sensor"></i> Sensor</span><span><i class="key-device"></i> Switch/heat</span><span><i class="key-hardware"></i> Whole device</span></div></div><div class="graph-inspector"><div class="graph-inspector-head"><span class="caption">Active tool</span><strong>'+esc(tools.flatMap(t=>t[1]).find(t=>t[0]===g.tool)?.[1]??'Move')+'</strong></div><p class="notice">'+esc(help[g.tool])+'</p><div class="graph-detail"><span>Snap</span><b>'+(['light','sensor','device','hardware','stairs'].includes(g.tool)?'½':'1')+' grid unit</b></div><div class="graph-detail"><span>Selected</span><b>'+esc(selected?.name??'None')+'</b></div>'+this.markerPicker(d,disabled)+this.sensorPicker(d,disabled)+this.devicePicker(d,disabled)+this.hardwarePicker(d,disabled)+'<div class="graph-tools graph-view-tools">'+this.btn('layout-graph-fit','Fit grid',disabled)+this.btn('layout-graph-expand','Expand grid',disabled)+(['outline','redraw'].includes(g.tool)?this.btn('layout-graph-finish','Finish outline',disabled||g.outline.length<4?'disabled':'')+this.btn('layout-graph-undo','Undo corner',disabled||!g.outline.length?'disabled':'')+this.btn('layout-graph-cancel-outline','Cancel outline',disabled||!g.outline.length?'disabled':''):'')+(g.stairFrom?this.btn('layout-graph-cancel-stair','Cancel stair connection',disabled):'')+'</div><p class="graph-status" role="status">'+esc(g.notice||'Draft only · Save configuration to retain changes.')+'</p></div></div><div class="graph-reference"><div class="graph-tools"><label class="graph-upload">Trace image (optional)<input type="file" accept="image/png,image/jpeg,image/webp" data-graph="image" '+disabled+'></label>'+this.btn('layout-graph-clear-image','Remove image',disabled||!g.images[g.level]?'disabled':'')+'</div><p class="caption">Trace images stay in this editor and are never saved or uploaded.</p></div>'+this.stairList(d,disabled)+this.markerList(d,disabled)+this.sensorMarkerList(d,disabled)+this.deviceMarkerList(d,disabled)+this.hardwareMarkerList(d,disabled)+this.featureList(d,features,disabled)+'</section>';
  }
  featureList(d,features,disabled){
   if(!features.length)return '';
@@ -299,29 +338,41 @@ class NexusDashboard extends HTMLElement{
     return '<div class="feature-item"><div class="row"><span>'+esc(label+' · '+r.name+' · '+f.a.join(',')+' → '+f.b.join(','))+'</span>'+this.btn('layout-graph-remove-mark','Remove','data-value="'+i+'" '+disabled)+'</div>'+(['door','window'].includes(f.kind)?'<label class="graph-light-picker">Contact sensor<select aria-label="Contact sensor for '+esc(label)+'" data-graph="contact" data-feature="'+i+'" '+disabled+'><option value="">Not linked</option>'+choices.map(id=>'<option value="'+esc(id)+'" '+(f.sensor===id?'selected':'')+'>'+esc(NexusLive.sensorInfo(this._hass,id)?.name??id)+'</option>').join('')+'</select></label>':'')+'</div>';
   }).join('')+'</div>';
  }
- devicePicker(d,disabled){
-  const g=this.graphState(d);if(g.tool!=='device')return '';const ids=NexusLive.deviceIds(d.draft,g.room);if(!ids.includes(g.deviceId))g.deviceId=ids[0]??'';
-  return '<label class="graph-light-picker">Assigned device<select aria-label="Device to place" data-graph="device" '+(disabled||!ids.length?'disabled':'')+'>'+(!ids.length?'<option>No assigned switches or thermostats</option>':ids.map(id=>'<option value="'+esc(id)+'" '+(id===g.deviceId?'selected':'')+'>'+esc(NexusLive.deviceInfo(this._hass,id)?.name??id)+'</option>').join(''))+'</select></label>'+(ids.length?'':'<p class="notice">Assign a switch or thermostat with the room cog first.</p>');
+ placementOptions(d,kind,room){
+  const ids=kind==='light'?NexusLive.ids:kind==='sensor'?NexusLive.sensorIds:NexusLive.deviceIds,choices=kind==='light'?NexusLive.choices:kind==='sensor'?NexusLive.sensorChoices:NexusLive.deviceChoices;
+  const assigned=ids(d.draft,room),all=choices(this._hass),elsewhere=new Set(d.draft.layout.rooms.filter(r=>r.id!==room).flatMap(r=>ids(d.draft,r.id)));
+  return {assigned:assigned.map(id=>all.find(e=>e.id===id)??{id,name:id}),unassigned:all.filter(e=>!assigned.includes(e.id)&&!elsewhere.has(e.id))};
  }
+ entityPlacementPicker(d,disabled,kind){
+  const g=this.graphState(d);if(g.tool!==kind)return '';
+  const {assigned,unassigned}=this.placementOptions(d,kind,g.room),key=kind+'Id',options=[...assigned,...unassigned],label=kind==='light'?'Light':kind==='sensor'?'Sensor':'Device';
+  if(!options.some(o=>o.id===g[key]))g[key]=assigned[0]?.id??'';
+  const rows=(items)=>items.map(o=>'<option value="'+esc(o.id)+'" '+(o.id===g[key]?'selected':'')+'>'+esc(o.name)+' · '+esc(o.id)+'</option>').join('');
+  return '<label class="graph-light-picker">'+label+' to place<select aria-label="'+label+' to place" data-graph="'+kind+'" '+(disabled||!g.room||!options.length?'disabled':'')+'><option value="">Choose '+label.toLowerCase()+'</option>'+(assigned.length?'<optgroup label="Assigned to this room">'+rows(assigned)+'</optgroup>':'')+(unassigned.length?'<optgroup label="Unassigned · assign on placement">'+rows(unassigned)+'</optgroup>':'')+'</select></label><p class="notice">'+(!g.room?'Select a room first.':g[key]&&unassigned.some(o=>o.id===g[key])?'Placing this entity will assign it to the room.':'Choose an entity and tap inside the room.')+'</p>';
+ }
+ hardwarePicker(d,disabled){
+  const g=this.graphState(d);if(g.tool!=='hardware')return '';
+  const markers=d.draft.layout.hardware_markers??[],current=markers.filter(m=>m.room===g.room),other=new Set(markers.filter(m=>m.room!==g.room).map(m=>m.device_id));
+  const assigned=current.map(m=>this.hardware(m.device_id)??{id:m.device_id,name:'Registered device'}),unassigned=(this.hardwareRegistry??[]).filter(v=>!other.has(v.id)&&!assigned.some(a=>a.id===v.id)),options=[...assigned,...unassigned];
+  if(!options.some(o=>o.id===g.hardwareId))g.hardwareId=assigned[0]?.id??'';
+  const rows=items=>items.map(v=>'<option value="'+esc(v.id)+'" '+(g.hardwareId===v.id?'selected':'')+'>'+esc(v.name+(v.model?' · '+v.model:''))+'</option>').join('');
+  return '<label class="graph-light-picker">Whole device to place<select aria-label="Whole device to place" data-graph="hardware" '+(disabled||!g.room||!options.length?'disabled':'')+'><option value="">Choose a registered device</option>'+(assigned.length?'<optgroup label="Assigned to this room">'+rows(assigned)+'</optgroup>':'')+(unassigned.length?'<optgroup label="Unassigned">'+rows(unassigned)+'</optgroup>':'')+'</select></label><p class="notice">'+esc(this.registryError||'One marker per device. This does not change Home Assistant areas or enable controls.')+'</p>';
+ }
+ hardwareMarkerList(d,disabled){
+  const g=this.graphState(d),l=d.draft.layout,items=(l.hardware_markers??[]).map((m,i)=>({m,i,r:l.rooms.find(r=>r.id===m.room)})).filter(v=>v.r?.level===g.level);
+  return items.length?'<div class="graph-marks"><h3>Whole-device assignments</h3>'+items.map(({m,i,r})=>'<div class="row"><span>'+esc('H'+(i+1)+' · '+r.name+' · '+(this.hardware(m.device_id)?.name??m.device_id))+'</span>'+this.btn('layout-graph-remove-hardware','Remove device assignment','data-value="'+i+'" '+disabled)+'</div>').join('')+'</div>':'';
+ }
+ devicePicker(d,disabled){return this.entityPlacementPicker(d,disabled,'device')}
  deviceMarkerList(d,disabled){
   const g=this.graphState(d),l=d.draft.layout,items=(l.device_markers??[]).map((m,i)=>({m,i,r:l.rooms.find(r=>r.id===m.room)})).filter(v=>v.r?.level===g.level);
   return items.length?'<div class="graph-marks"><h3>Switch and thermostat markers</h3>'+items.map(({m,i,r})=>'<div class="row"><span>'+esc('D'+(i+1)+' · '+r.name+' · '+(NexusLive.deviceInfo(this._hass,m.entity_id)?.name??m.entity_id))+'</span>'+this.btn('layout-graph-remove-device','Remove device marker','data-value="'+i+'" '+disabled)+'</div>').join('')+'</div>':'';
  }
- sensorPicker(d,disabled){
-  const g=this.graphState(d);if(g.tool!=='sensor')return '';
-  const ids=NexusLive.sensorIds(d.draft,g.room);if(!ids.includes(g.sensorId))g.sensorId=ids[0]??'';
-  return '<label class="graph-light-picker">Assigned sensor<select aria-label="Sensor to place" data-graph="sensor" '+(disabled||!ids.length?'disabled':'')+'>'+(!ids.length?'<option>No assigned sensors in selected room</option>':ids.map(id=>'<option value="'+esc(id)+'" '+(id===g.sensorId?'selected':'')+'>'+esc(NexusLive.sensorInfo(this._hass,id)?.name??id)+'</option>').join(''))+'</select></label>'+(ids.length?'':'<p class="notice">Assign sensors with the room configuration cog first.</p>');
- }
+ sensorPicker(d,disabled){return this.entityPlacementPicker(d,disabled,'sensor')}
  sensorMarkerList(d,disabled){
   const g=this.graphState(d),l=d.draft.layout,items=(l.sensor_markers??[]).map((m,i)=>({m,i,r:l.rooms.find(r=>r.id===m.room)})).filter(v=>v.r?.level===g.level);
   return items.length?'<div class="graph-marks"><h3>Sensor markers</h3>'+items.map(({m,i,r})=>'<div class="row"><span>'+esc('S'+(i+1)+' · '+r.name+' · '+(NexusLive.sensorInfo(this._hass,m.entity_id)?.name??m.entity_id))+'</span>'+this.btn('layout-graph-remove-sensor','Remove sensor marker','data-value="'+i+'" '+disabled)+'</div>').join('')+'</div>':'';
  }
- markerPicker(d,disabled){
-  const g=this.graphState(d);if(g.tool!=='light')return '';
-  const ids=NexusLive.ids(d.draft,g.room);
-  if(!ids.includes(g.lightId))g.lightId=ids[0]??'';
-  return '<label class="graph-light-picker">Assigned light<select aria-label="Light to place" data-graph="light" '+(disabled||!ids.length?'disabled':'')+'>'+(!ids.length?'<option>No assigned lights in selected room</option>':ids.map(id=>'<option value="'+esc(id)+'" '+(id===g.lightId?'selected':'')+'>'+esc(NexusLive.info(this._hass,id)?.name??id)+'</option>').join(''))+'</select></label>'+(ids.length?'':'<p class="notice">Assign lights with the room configuration cog first.</p>');
- }
+ markerPicker(d,disabled){return this.entityPlacementPicker(d,disabled,'light')}
  markerList(d,disabled){
   const g=this.graphState(d),l=d.draft.layout,items=(l.markers??[]).map((m,i)=>({m,i,r:l.rooms.find(r=>r.id===m.room)})).filter(v=>v.r?.level===g.level);
   return items.length?'<div class="graph-marks"><h3>Light markers</h3>'+items.map(({m,i,r})=>'<div class="row"><span>'+esc((i+1)+' · '+r.name+' · '+(NexusLive.info(this._hass,m.entity_id)?.name??m.entity_id))+'</span>'+this.btn('layout-graph-remove-light','Remove marker','data-value="'+i+'" '+disabled)+'</div>').join('')+'</div>':'';
@@ -335,10 +386,10 @@ class NexusDashboard extends HTMLElement{
  ensureRoomDeletable(d,id){
   const l=d.draft.layout;if(!l.rooms.some(r=>r.id===id))throw Error('Select a room first.');
   if(l.rooms.length<=1)throw Error('At least one room is required.');
-  if(NexusLive.ids(this.config,id).length)throw Error('Remove assigned lights before deleting this room.');
-  if(NexusLive.sensorIds(this.config,id).length)throw Error('Remove assigned sensors before deleting this room.');
-  if(NexusLive.deviceIds(this.config,id).length)throw Error('Remove assigned switches and thermostats before deleting this room.');
-  if(d.graph?.outline.length||d.graph?.stairFrom)throw Error('Finish or cancel the current drawing first.');
+  if(NexusLive.ids(d.draft,id).length)throw Error('Remove assigned lights before deleting this room.');
+  if(NexusLive.sensorIds(d.draft,id).length)throw Error('Remove assigned sensors before deleting this room.');
+  if(NexusLive.deviceIds(d.draft,id).length)throw Error('Remove assigned switches and thermostats before deleting this room.');
+  if((l.hardware_markers??[]).some(m=>m.room===id))throw Error('Remove whole-device assignments first.');if(d.graph?.outline.length||d.graph?.stairFrom)throw Error('Finish or cancel the current drawing first.');
  }
  requestRoomDelete(d,id){
   this.ensureRoomDeletable(d,id);d.confirmDelete=id;d.confirmScroll=this.q('.config-dialog')?.scrollTop??0;this.render();this.q('[data-act=layout-delete-cancel]')?.focus();
@@ -351,14 +402,15 @@ class NexusDashboard extends HTMLElement{
  deleteLayoutRoom(d,id){
   this.ensureRoomDeletable(d,id);const l=d.draft.layout;
   if(d.graph?.room===id){d.graph.room='';d.graph.tool='move';d.graph.drag=null}
-  l.rooms=l.rooms.filter(r=>r.id!==id);if(l.markers)l.markers=l.markers.filter(m=>m.room!==id);if(l.sensor_markers)l.sensor_markers=l.sensor_markers.filter(m=>m.room!==id);if(l.device_markers)l.device_markers=l.device_markers.filter(m=>m.room!==id);if(l.features)l.features=l.features.filter(f=>f.room!==id);if(l.stairs)l.stairs=l.stairs.filter(s=>s.from.room!==id&&s.to.room!==id);
+  l.rooms=l.rooms.filter(r=>r.id!==id);if(l.markers)l.markers=l.markers.filter(m=>m.room!==id);if(l.sensor_markers)l.sensor_markers=l.sensor_markers.filter(m=>m.room!==id);if(l.device_markers)l.device_markers=l.device_markers.filter(m=>m.room!==id);if(l.hardware_markers)l.hardware_markers=l.hardware_markers.filter(m=>m.room!==id);if(l.features)l.features=l.features.filter(f=>f.room!==id);if(l.stairs)l.stairs=l.stairs.filter(s=>s.from.room!==id&&s.to.room!==id);
  }
  graphAction(a,v){
   const d=this.configDialog;if(!d||d.kind!=='layout'||this.configBusy||!d.snapshot)return;const g=this.graphState(d),l=d.draft.layout;g.notice='';
   try{
-   if(a==='layout-graph-tool'){if((g.outline.length||g.stairFrom)&&v!==g.tool)throw Error('Finish or cancel the current drawing first.');if(!['move','resize','rect','outline','redraw','door','window','divider','stairs','light','sensor','device'].includes(v))return;g.tool=v;g.outline=[];g.drag=null}
+   if(a==='layout-graph-tool'){if((g.outline.length||g.stairFrom)&&v!==g.tool)throw Error('Finish or cancel the current drawing first.');if(!['move','resize','rect','outline','redraw','door','window','divider','stairs','light','sensor','device','hardware'].includes(v))return;g.tool=v;g.outline=[];g.drag=null}
    else if(a==='layout-graph-delete-room'){const r=l.rooms.find(r=>r.id===g.room&&r.level===g.level);if(!r)throw Error('Select a room first.');return this.requestRoomDelete(d,r.id)}
    else if(a==='layout-graph-cancel-stair'){g.stairFrom=null;g.tool='move';g.notice='Stair connection canceled.'}
+   else if(a==='layout-graph-remove-hardware'){const i=Number(v);if(Number.isInteger(i)&&i>=0&&i<(l.hardware_markers??[]).length)l.hardware_markers.splice(i,1);g.notice='Whole-device assignment removed from draft.'}
    else if(a==='layout-graph-remove-light'){const i=Number(v);if(Number.isInteger(i)&&i>=0&&i<(l.markers??[]).length)l.markers.splice(i,1);g.notice='Marker removed; light assignment unchanged.'}
    else if(a==='layout-graph-remove-device'){const i=Number(v);if(Number.isInteger(i)&&i>=0&&i<(l.device_markers??[]).length)l.device_markers.splice(i,1);g.notice='Device marker removed; assignment unchanged.'}
    else if(a==='layout-graph-remove-sensor'){const i=Number(v);if(Number.isInteger(i)&&i>=0&&i<(l.sensor_markers??[]).length)l.sensor_markers.splice(i,1);g.notice='Sensor marker removed; assignment unchanged.'}
@@ -392,9 +444,8 @@ class NexusDashboard extends HTMLElement{
     d.draft.layout=C.layout({layout:next});g.notice=value?'Contact sensor linked in draft.':'Contact sensor unlinked in draft.';
    }catch(err){g.notice=String(err?.message??err)}this.graphRender();
   }
-  else if(key==='device'){if(NexusLive.deviceIds(d.draft,g.room).includes(value)){g.deviceId=value;g.notice='Tap inside the selected room.';this.drawGraph()}}
-  else if(key==='sensor'){if(NexusLive.sensorIds(d.draft,g.room).includes(value)){g.sensorId=value;g.notice='Tap inside the selected room.';this.drawGraph()}}
-  else if(key==='light'){if(NexusLive.ids(d.draft,g.room).includes(value)){g.lightId=value;g.notice='Tap inside the selected room.';this.drawGraph()}}
+  else if(['light','sensor','device'].includes(key)){const {assigned,unassigned}=this.placementOptions(d,key,g.room);if([...assigned,...unassigned].some(o=>o.id===value)){g[key+'Id']=value;g.notice='Tap inside the selected room.';this.graphRender()}else if(!value){g[key+'Id']='';this.graphRender()}}
+  else if(key==='hardware'){if(!value||this.hardware(value)||(d.draft.layout.hardware_markers??[]).some(m=>m.room===g.room&&m.device_id===value)){g.hardwareId=value;g.notice='Tap inside the selected room.';this.graphRender()}}
   else if(key==='image'){
    const file=e.target.files?.[0],level=g.level;if(!file)return true;
    if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>8*1024*1024){g.notice='Select a PNG, JPEG or WebP image no larger than 8 MB.';this.graphRender();return true}
@@ -418,31 +469,21 @@ class NexusDashboard extends HTMLElement{
    if(e.button!==0||g.drag)return;e.preventDefault();
    try{C.layout({layout:l})}catch(err){g.notice='Correct the numeric layout first: '+err.message;this.drawGraph();return}
    if(raw[0]<-.5||raw[1]<-.5||raw[0]>view.w+.5||raw[1]>view.h+.5)return;
-   if(g.tool==='device'){
-    try{const r=l.rooms.find(r=>r.id===g.room&&r.level===g.level),id=g.deviceId;
-      if(!r||!NexusLive.deviceIds(d.draft,r.id).includes(id))throw Error('Choose a room and assigned device first.');
-      const [x,y]=raw.map(x=>Math.round(x*2)/2);if(!C.interior(r,x,y))throw Error('Place the device inside the selected room.');
-      const next=JSON.parse(JSON.stringify(l)),markers=next.device_markers??[],i=markers.findIndex(m=>m.room===r.id&&m.entity_id===id),m={room:r.id,entity_id:id,x:x-r.x,y:y-r.y};
-      if(i<0)markers.push(m);else markers[i]=m;next.device_markers=markers;d.draft.layout=C.layout({layout:next});g.notice='Device marker placed in draft.';
-    }catch(err){g.notice=String(err?.message??err)}this.graphRender();return;
-   }
-   if(g.tool==='sensor'){
-    try{const r=l.rooms.find(r=>r.id===g.room&&r.level===g.level),id=g.sensorId;
-      if(!r||!NexusLive.sensorIds(d.draft,r.id).includes(id))throw Error('Choose a room and assigned sensor first.');
-      const [x,y]=raw.map(x=>Math.round(x*2)/2);if(!C.interior(r,x,y))throw Error('Place the sensor inside the selected room.');
-      const next=JSON.parse(JSON.stringify(l)),markers=next.sensor_markers??[],i=markers.findIndex(m=>m.room===r.id&&m.entity_id===id),m={room:r.id,entity_id:id,x:x-r.x,y:y-r.y};
-      if(i<0)markers.push(m);else markers[i]=m;next.sensor_markers=markers;d.draft.layout=C.layout({layout:next});g.notice='Sensor marker placed in draft.';
-    }catch(err){g.notice=String(err?.message??err)}this.graphRender();return;
-   }
-   if(g.tool==='light'){
+   if(['device','sensor','light','hardware'].includes(g.tool)){
     try{
-      const r=l.rooms.find(r=>r.id===g.room&&r.level===g.level),id=g.lightId;
-      if(!r||!NexusLive.ids(d.draft,r.id).includes(id))throw Error('Choose a room and assigned light first.');
-      const [x,y]=raw.map(x=>Math.round(x*2)/2);
-      if(!C.interior(r,x,y))throw Error('Place the light inside the selected room.');
-      const next=JSON.parse(JSON.stringify(l)),markers=next.markers??[],i=markers.findIndex(m=>m.room===r.id&&m.entity_id===id),m={room:r.id,entity_id:id,x:x-r.x,y:y-r.y};
-      if(i<0)markers.push(m);else markers[i]=m;next.markers=markers;
-      d.draft.layout=C.layout({layout:next});g.notice='Light marker placed in draft.';
+      const kind=g.tool,r=l.rooms.find(r=>r.id===g.room&&r.level===g.level),id=g[kind+'Id'],whole=kind==='hardware',label=whole?'Whole device':kind[0].toUpperCase()+kind.slice(1);
+      if(!r||!id)throw Error('Choose a room and '+label.toLowerCase()+' first.');
+      const {assigned,unassigned}=whole?{assigned:(l.hardware_markers??[]).filter(m=>m.room===r.id).map(m=>({id:m.device_id})),unassigned:(this.hardwareRegistry??[]).filter(v=>!(l.hardware_markers??[]).some(m=>m.device_id===v.id))}:this.placementOptions(d,kind,r.id);
+      if(![...assigned,...unassigned].some(o=>o.id===id))throw Error('Choose an entity available for this room.');
+      const [x,y]=raw.map(x=>Math.round(x*2)/2);if(!C.interior(r,x,y))throw Error('Place the '+label.toLowerCase()+' inside the selected room.');
+      const next=JSON.parse(JSON.stringify(l)),field=whole?'hardware_markers':kind==='light'?'markers':kind+'_markers',idKey=whole?'device_id':'entity_id',markers=next[field]??[],i=markers.findIndex(m=>m.room===r.id&&m[idKey]===id),m={room:r.id,[idKey]:id,x:x-r.x,y:y-r.y};
+      if(i<0)markers.push(m);else markers[i]=m;next[field]=markers;
+      const checked=C.layout({layout:next});
+      if(!whole&&!assigned.some(o=>o.id===id)){
+        const key=kind==='light'?'lights':kind==='sensor'?'sensors':'devices',mapping=kind==='light'?NexusLive.mappings:kind==='sensor'?NexusLive.sensorMappings:NexusLive.deviceMappings;
+        d.draft[key]=mapping({...d.draft,[key]:{...d.draft[key],[r.id]:[...assigned.map(o=>o.id),id]}});
+      }
+      d.draft.layout=checked;g.notice=label+' marker placed in draft.';
     }catch(err){g.notice=String(err?.message??err)}this.graphRender();return;
    }
    if(g.tool==='stairs'){
@@ -500,6 +541,7 @@ class NexusDashboard extends HTMLElement{
   for(const link of d.draft.layout.stairs??[]){for(const end of [link.from,link.to]){const p=C.stairPoint(d.draft.layout.rooms,end);if(p?.level===g.level)this.paintStair(ctx,at(p.x,p.y),'↕')}}
   for(const [i,m] of (d.draft.layout.markers??[]).entries()){const p=C.stairPoint(d.draft.layout.rooms,m);if(p?.level===g.level)this.paintLightMarker(ctx,at(p.x,p.y),i+1,null,true)}
   for(const [i,m] of (d.draft.layout.sensor_markers??[]).entries()){const p=C.stairPoint(d.draft.layout.rooms,m);if(p?.level===g.level)this.paintSensorMarker(ctx,at(p.x,p.y),i+1,null,true)}
+  for(const [i,m] of (d.draft.layout.hardware_markers??[]).entries()){const p=C.stairPoint(d.draft.layout.rooms,m);if(p?.level===g.level)this.paintHardwareMarker(ctx,at(p.x,p.y),i+1,true)}
   for(const [i,m] of (d.draft.layout.device_markers??[]).entries()){const p=C.stairPoint(d.draft.layout.rooms,m);if(p?.level===g.level)this.paintDeviceMarker(ctx,at(p.x,p.y),i+1,null,true)}
   if(g.stairFrom){const p=C.stairPoint(d.draft.layout.rooms,g.stairFrom);if(p?.level===g.level)this.paintStair(ctx,at(p.x,p.y),'•')}
   if(g.outline.length){for(let i=1;i<g.outline.length;i++)line(g.outline[i-1],g.outline[i],'#a6f4ff',2);for(const p of g.outline){const [x,y]=at(...p);ctx.fillStyle='#a6f4ff';ctx.fillRect(x-3,y-3,6,6)}}
@@ -576,8 +618,8 @@ class NexusDashboard extends HTMLElement{
  else if(s.page==='systems')content=this.systems();
  else if(s.page==='assistant')content=this.assistant();
  content+=this.devicePanel();this.deviceMarkupLast=this.deviceControls();
- this.shadowRoot.innerHTML='<style>'+NEXUS_STYLE+'</style><div class="app"><header class="header"><div class="brand"><div class="logo"><b>✧</b></div><div><div class="wordmark">NEXUS</div><div class="caps">Orbital home systems</div></div></div><div><div id="clock" class="clock"></div><div class="status '+(this.armed||this.deviceArmed?'live-mode':'')+'">'+(this.armed&&this.deviceArmed?'LIVE lights + devices':this.armed?'LIVE lighting':this.deviceArmed?'LIVE switches & heating':this.editing?'Edit mode':'Demo mode')+'</div></div></header><div class="frame '+(this.armed?'live-frame':'')+'"><nav class="nav" aria-label="Dashboard">'+nav.map(([n,i,l])=>'<button data-act="page" data-value="'+n+'" '+(n===s.page?'aria-current="page"':'')+'><span class="symbol" aria-hidden="true">'+i+'</span>'+l+'</button>').join('')+'</nav><main><div class="top"><div><div class="caps">Residential command centre</div><h1>'+(this.armed?'Live command bridge':titles[s.page])+'</h1></div><div class="top-tools"><span class="caption">v0.2.0-alpha.12</span>'+((this.canEdit()||this.editing)?this.btn('edit-mode',this.editing?'Done':'⚙ Edit dashboard','aria-pressed="'+this.editing+'" '+(this.pending||this.configBusy?'disabled':'')):'')+'</div></div>'+this.modePanel()+content+this.liveSection()+'</main></div><footer class="footer"><span>'+(this.deviceArmed?'Live switches & heating'+(this.armed?' and lights':' · lighting simulated')+' · sensors read only':this.armed?'Live lighting and read-only sensors · other systems remain simulated':'All device controls simulated · no service calls')+'</span><span>HA test release</span></footer>'+this.configMarkup()+'</div>';
- const dialog=this.q('.config-dialog');if(dialog){dialog.addEventListener('cancel',e=>{e.preventDefault();if(this.configDialog?.confirmDelete)this.confirmRoomDelete(this.configDialog,false);else this.closeConfig()});dialog.showModal?.();this.setupGraph()}if(this.armed)this.liveStructureLast=this.liveStructure();this.clock();this.live();this.paintStrip();requestAnimationFrame(()=>this.draw());
+ this.shadowRoot.innerHTML='<style>'+NEXUS_STYLE+'</style><div class="app"><header class="header"><div class="brand"><div class="logo"><b>✧</b></div><div><div class="wordmark">NEXUS</div><div class="caps">Orbital home systems</div></div></div><div><div id="clock" class="clock"></div><div class="status '+(this.armed||this.deviceArmed?'live-mode':'')+'">'+(this.armed&&this.deviceArmed?'LIVE lights + devices':this.armed?'LIVE lighting':this.deviceArmed?'LIVE switches & heating':this.editing?'Edit mode':'Demo mode')+'</div></div></header><div class="frame '+(this.armed?'live-frame':'')+'"><nav class="nav" aria-label="Dashboard">'+nav.map(([n,i,l])=>'<button data-act="page" data-value="'+n+'" '+(n===s.page?'aria-current="page"':'')+'><span class="symbol" aria-hidden="true">'+i+'</span>'+l+'</button>').join('')+'</nav><main><div class="top"><div><div class="caps">Residential command centre</div><h1>'+(this.armed?'Live command bridge':titles[s.page])+'</h1></div><div class="top-tools"><span class="caption">v0.2.0-alpha.13</span>'+((this.canEdit()||this.editing)?this.btn('edit-mode',this.editing?'Done':'⚙ Edit dashboard','aria-pressed="'+this.editing+'" '+(this.pending||this.configBusy?'disabled':'')):'')+'</div></div>'+this.modePanel()+content+this.liveSection()+'</main></div><footer class="footer"><span>'+(this.deviceArmed?'Live switches & heating'+(this.armed?' and lights':' · lighting simulated')+' · sensors read only':this.armed?'Live lighting and read-only sensors · other systems remain simulated':'All device controls simulated · no service calls')+'</span><span>HA test release</span></footer>'+this.configMarkup()+this.inspectionMarkup()+'</div>';
+ const dialog=this.q('.config-dialog:not(.inspect-dialog)');if(dialog){dialog.addEventListener('cancel',e=>{e.preventDefault();if(this.configDialog?.confirmDelete)this.confirmRoomDelete(this.configDialog,false);else this.closeConfig()});dialog.showModal?.();this.setupGraph()}const inspection=this.q('.inspect-dialog');if(inspection){inspection.addEventListener('cancel',e=>{e.preventDefault();this.closeInspection()});inspection.showModal?.()}if(this.armed)this.liveStructureLast=this.liveStructure();this.clock();this.live();this.paintStrip();requestAnimationFrame(()=>this.draw());
  }
  live(){const d=this.q('#live');if(!d)return;d.replaceChildren();for(const id of this.config.read_only_entities??[]){const e=C.readEntity(this._hass,id),row=document.createElement('div'),label=document.createElement('span'),val=document.createElement('b');row.className='row';val.className='liveval';label.textContent=e?.name??id;val.textContent=e?e.value+(e.unit?' '+e.unit:''):'Unavailable';row.append(label,val);d.append(row)}}
  clock(){const d=this.q('#clock');if(d)d.textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}
@@ -601,7 +643,7 @@ class NexusDashboard extends HTMLElement{
   const b=canvas.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;
   // CSS pixel hit radius stays independent of device pixel ratio and zoom.
   const nearest=(canvas._mapHits??[]).map(m=>({...m,d:Math.hypot(m.x-x,m.y-y)})).filter(m=>m.d<=22).sort((a,b)=>a.d-b.d)[0];
-  if(nearest){if(nearest.device)this.selectDevice(nearest.room,nearest.id);else this.selectMapLight(nearest.room,nearest.id)}
+  if(nearest){if(nearest.kind==='light'&&this.armed)this.selectMapLight(nearest.room,nearest.id);else this.openInspection(nearest.room,nearest.id,nearest.kind)}
  }
  click(e){const b=e.target.closest('button[data-act]');if(!b){const canvas=e.target.closest('canvas[data-map-canvas],canvas[data-map-stack]');if(canvas)this.mapClick(e,canvas);return;}let a=b.dataset.act,v=b.dataset.value,s=this.s,r=s.rooms[s.selected];if(b.disabled)return;
  if(a==='edit-mode')return this.toggleEdit();
@@ -628,6 +670,9 @@ class NexusDashboard extends HTMLElement{
   this.render();return;
  }
  if(this.configDialog)return;
+ if(a==='inspect-close')return this.closeInspection();
+ if(a==='inspect-controls'&&this.inspection){const room=this.inspection.room;this.inspection=null;if(this.armed&&NexusLive.ids(this.config,room).includes(v))return this.selectMapLight(room,v);if(NexusLive.deviceIds(this.config,room).includes(v))return this.selectDevice(room,v);return this.render()}
+ if(a==='map-inspect')return this.openInspection(b.dataset.room,v,b.dataset.kind);
  if(a==='map-control')return this.selectDevice(b.dataset.room,v);
  if(a==='device-mode-on'||a==='device-mode-off')return this.setDeviceMode(a==='device-mode-on');
  if(a==='device-power'||['device-target','device-low','device-high'].includes(a))return this.sendDevice(a.slice(7)==='power'?v:a.slice(7),v);
@@ -684,13 +729,17 @@ class NexusDashboard extends HTMLElement{
     }
     g.beginPath();g.moveTo(...proj(...p));g.lineTo(...proj(...q));const contact=sensor?NexusLive.contactInfo(this._hass,sensor):null;g.strokeStyle=contact?.color??(kind==='window'?'#7edfff':kind==='door'?'#ffdb8c':kind==='divider'?'#ff8b9a':'#7596a4');g.lineWidth=kind==='wall'?1.3:kind==='window'?5:3;g.setLineDash(kind==='divider'||contact?.value==='Unavailable'?[5,4]:[]);g.stroke();g.setLineDash([]);
     if(kind==='window'){g.lineWidth=1;g.strokeStyle='#132938';g.stroke();}
-    if(contact){const [x,y]=proj((p[0]+q[0])/2,(p[1]+q[1])/2);g.fillStyle='#091824';g.fillRect(x-6,y-6,12,12);g.strokeStyle=contact.color;g.strokeRect(x-6,y-6,12,12);g.fillStyle=contact.color;g.font='700 10px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(contact.value==='Open'?'O':contact.value==='Closed'?'C':'?',x,y)}}
+    if(contact){const [x,y]=proj((p[0]+q[0])/2,(p[1]+q[1])/2);g.fillStyle='#091824';g.fillRect(x-6,y-6,12,12);g.strokeStyle=contact.color;g.strokeRect(x-6,y-6,12,12);g.fillStyle=contact.color;g.font='700 10px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(contact.value==='Open'?'O':contact.value==='Closed'?'C':'?',x,y);const f=(l.features??[]).find(f=>f.sensor===sensor&&rooms.some(r=>r.id===f.room));if(f)g.canvas._mapHits.push({kind:'sensor',room:f.room,id:sensor,x,y})}}
   g.font='600 11px system-ui';g.textAlign='center';g.textBaseline='middle';
   for(const r of rooms){const part=C.parts(r).sort((a,b)=>b.w*b.h-a.w*a.h)[0]??r,p=proj(part.x+part.w/2,part.y+part.h/2),max=Math.max(24,Math.min(150,Math.min(part.w,part.h)*sc*.85));let n=r.name;while(n.length>1&&g.measureText(n).width>max)n=n.slice(0,-1);if(n!==r.name)n=n.slice(0,-1)+'…';g.fillStyle='#091824';const tw=g.measureText(n).width;g.fillRect(p[0]-tw/2-4,p[1]-8,tw+8,16);g.fillStyle=r.id===(this.armed?this.liveZone:s.selected)?'#97f3ff':'#d4e5ed';g.fillText(n,...p)}
   for(const link of l.stairs??[]){for(const [here,other] of [[link.from,link.to],[link.to,link.from]]){if(!rooms.some(r=>r.id===here.room))continue;const point=C.stairPoint(l.rooms,here),target=C.stairPoint(l.rooms,other);if(!point||!target)continue;const floors=C.floorLevels(l),up=floors.findIndex(v=>v.id===target.level)>floors.findIndex(v=>v.id===point.level),p=proj(point.x,point.y,three?floorH/2:0);this.paintStair(g,p,up?'↑':'↓')}}
-  for(const [i,m] of (l.markers??[]).entries()){const r=rooms.find(r=>r.id===m.room);if(!r)continue;const point=proj(r.x+m.x,r.y+m.y),selected=this.armed&&m.room===this.liveZone&&m.entity_id===this.targetId();this.paintLightMarker(g,point,i+1,this.armed?NexusLive.info(this._hass,m.entity_id):null,!this.armed,selected);if(this.armed)g.canvas._mapHits.push({room:m.room,id:m.entity_id,x:point[0],y:point[1]})}
-  for(const [i,m] of (l.sensor_markers??[]).entries()){const r=rooms.find(r=>r.id===m.room);if(!r)continue;this.paintSensorMarker(g,proj(r.x+m.x,r.y+m.y),i+1,NexusLive.sensorInfo(this._hass,m.entity_id))}
-  for(const [i,m] of (l.device_markers??[]).entries()){const r=rooms.find(r=>r.id===m.room);if(!r)continue;const p=proj(r.x+m.x,r.y+m.y);this.paintDeviceMarker(g,p,i+1,NexusLive.deviceInfo(this._hass,m.entity_id),false,m.room===this.deviceZone&&m.entity_id===this.deviceId);g.canvas._mapHits.push({device:true,room:m.room,id:m.entity_id,x:p[0],y:p[1]})}
+  for(const [i,m] of (l.markers??[]).entries()){const r=rooms.find(r=>r.id===m.room);if(!r)continue;const point=proj(r.x+m.x,r.y+m.y),selected=this.armed&&m.room===this.liveZone&&m.entity_id===this.targetId();this.paintLightMarker(g,point,i+1,this.armed?NexusLive.info(this._hass,m.entity_id):null,!this.armed,selected);g.canvas._mapHits.push({kind:'light',room:m.room,id:m.entity_id,x:point[0],y:point[1]})}
+  for(const [i,m] of (l.sensor_markers??[]).entries()){const r=rooms.find(r=>r.id===m.room);if(!r)continue;const p=proj(r.x+m.x,r.y+m.y);this.paintSensorMarker(g,p,i+1,NexusLive.sensorInfo(this._hass,m.entity_id));g.canvas._mapHits.push({kind:'sensor',room:m.room,id:m.entity_id,x:p[0],y:p[1]})}
+  for(const [i,m] of (l.device_markers??[]).entries()){const r=rooms.find(r=>r.id===m.room);if(!r)continue;const p=proj(r.x+m.x,r.y+m.y);this.paintDeviceMarker(g,p,i+1,NexusLive.deviceInfo(this._hass,m.entity_id),false,m.room===this.deviceZone&&m.entity_id===this.deviceId);g.canvas._mapHits.push({kind:'device',room:m.room,id:m.entity_id,x:p[0],y:p[1]})}
+  for(const [i,m] of (l.hardware_markers??[]).entries()){const r=rooms.find(r=>r.id===m.room);if(!r)continue;const p=proj(r.x+m.x,r.y+m.y);this.paintHardwareMarker(g,p,i+1,NexusLive.hardwareReadings(this._hass,this.hardware(m.device_id)).some(e=>e.available));g.canvas._mapHits.push({kind:'hardware',room:m.room,id:m.device_id,x:p[0],y:p[1]})}
+ }
+ paintHardwareMarker(g,p,n,available){
+  const [x,y]=p,color=available?'#e3b6fa':'#879bab';g.save();g.fillStyle='#141b2e';g.strokeStyle=color;g.lineWidth=2;g.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3;const q=[x+15*Math.cos(a),y+15*Math.sin(a)];if(i)g.lineTo(...q);else g.moveTo(...q)}g.closePath();g.fill();g.stroke();g.fillStyle=color;g.font='700 10px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('H'+n,x,y);g.restore()
  }
  paintDeviceMarker(g,p,n,e,draft=false,selected=false){
   const [x,y]=p,color=draft?'#cbe8ad':!e?.available?'#879bab':e.active?'#90edb2':'#b9c9a2';

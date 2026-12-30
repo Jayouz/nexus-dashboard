@@ -95,6 +95,17 @@ const NexusCore = (() => {
       return {room:m.room,entity_id:m.entity_id,x:m.x,y:m.y};
     });
   }
+  const hardwareId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,128}$/.test(id);
+  function validateHardware(markers,rooms){
+    if(!Array.isArray(markers)||markers.length>512)throw Error('At most 512 whole-device markers are supported.');
+    const seen=new Set();
+    return markers.map(m=>{
+      const r=rooms.find(r=>r.id===m?.room);
+      if(!r||!hardwareId(m.device_id)||![m.x,m.y].every(v=>Number.isFinite(v)&&Number.isInteger(v*2))||!interior(r,r.x+m.x,r.y+m.y))throw Error('Whole-device markers must be inside their room.');
+      if(seen.has(m.device_id))throw Error('A whole device can belong to only one room.');seen.add(m.device_id);
+      return {room:m.room,device_id:m.device_id,x:m.x,y:m.y};
+    });
+  }
   function layout(config){
     const l=config?.layout;if(l===undefined)return defaultLayout();
     if(!l||l.version!==1||!Array.isArray(l.levels)||!Array.isArray(l.rooms)||l.levels.length<1||l.levels.length>16||l.rooms.length<1||l.rooms.length>64)throw Error('Invalid layout: use 1–16 levels and 1–64 rooms.');
@@ -116,7 +127,7 @@ const NexusCore = (() => {
         marks.push({...s,level:r.level});const out={room:r.id,kind:f.kind,a:[...f.a],b:[...f.b]};
         if(f.sensor!==undefined){if(!['door','window'].includes(f.kind)||!contactId(f.sensor))throw Error('Only doors and windows can link a binary sensor.');const key=JSON.stringify([r.id,f.sensor]);if(contacts.has(key))throw Error('Contact sensor already linked to an opening in this room.');contacts.add(key);out.sensor=f.sensor;}return out;
       });
-    }if(l.stairs!==undefined)result.stairs=validateStairs(l.stairs,rooms,levels);if(l.markers!==undefined)result.markers=validateMarkers(l.markers,rooms);if(l.sensor_markers!==undefined)result.sensor_markers=validateMarkers(l.sensor_markers,rooms,true);if(l.device_markers!==undefined)result.device_markers=validateMarkers(l.device_markers,rooms,false,true);return result;
+    }if(l.stairs!==undefined)result.stairs=validateStairs(l.stairs,rooms,levels);if(l.markers!==undefined)result.markers=validateMarkers(l.markers,rooms);if(l.sensor_markers!==undefined)result.sensor_markers=validateMarkers(l.sensor_markers,rooms,true);if(l.device_markers!==undefined)result.device_markers=validateMarkers(l.device_markers,rooms,false,true);if(l.hardware_markers!==undefined)result.hardware_markers=validateHardware(l.hardware_markers,rooms);return result;
   }
   const zones=config=>layout(config).rooms.map(r=>r.id);
   const nextId=(items,prefix)=>{let n=1;while(items.some(r=>r.id===prefix+'-'+n))n++;return prefix+'-'+n;};
@@ -179,6 +190,6 @@ const NexusCore = (() => {
     if(!v||['unavailable','unknown'].includes(v.state)) return null;
     return {value:String(v.state), unit:String(v.attributes?.unit_of_measurement??''),name:String(v.attributes?.friendly_name??id)};
   }
-  return {layout,sensorId,deviceId,contactId,interior,stairEndpoint,stairPoint,floorLevels,corners,edges,contains,parts,shapeFromPoints,featureFromLine,wallSegments,defaultLayout,zones,nextId,addRoom,syncRooms,initialState,metrics,editRoom,setTarget,scene,command,readEntity,palette,roomNames,effects,clamp};
+  return {layout,hardwareId,sensorId,deviceId,contactId,interior,stairEndpoint,stairPoint,floorLevels,corners,edges,contains,parts,shapeFromPoints,featureFromLine,wallSegments,defaultLayout,zones,nextId,addRoom,syncRooms,initialState,metrics,editRoom,setTarget,scene,command,readEntity,palette,roomNames,effects,clamp};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=NexusCore;

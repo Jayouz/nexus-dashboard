@@ -83,3 +83,12 @@ Assign a plug power sensor to the same room, then select it in the switch's Powe
 ## Limitations
 
 This is the graphical layout development milestone. Room shapes use orthogonal grid polygons (4–32 vertices), with no curves, holes or diagonal walls; physical 3D stair meshes, furniture editing and independent wall drawing are not implemented yet. The trace image has fit-to-grid placement only, rather than independent pan, scale or rotation. Demo maps reflect simulation; live maps use reported light state and illustrative, not measured, illumination. View and floor selection are session-only. Original demo furniture and scenes are illustrative only. No device command is sent by layout editing.
+
+
+### Direct assignment and whole devices (alpha.13)
+
+In dashboard Edit mode, open the floor plan cog and select a room. **Place light**, **Place sensor** and **Place switch / heating** now list the room's existing assignments and entities not assigned to any NEXUS room. Selecting an unassigned entity and tapping inside the selected room assigns it and creates its marker in the same draft. Save configuration to retain both, or Cancel to discard both. An entity already assigned elsewhere can still be deliberately shared via the original room configuration.
+
+Use **Place whole device** to select a device from Home Assistant's device registry, and tap inside a room to place its H marker. The entire device is associated with that room; removing that marker removes its NEXUS assignment, not the HA device. Device membership is resolved using registry IDs and is not inferred by name. Disabled/hidden registry entities and entities absent from the current user's state collection are excluded. Live status is read-only and updates from reported states; devices that are unavailable or missing are not treated as active. No HA area, entity registry or device registry changes are made.
+
+Outside Edit mode, tap an H marker, sensor marker, contact icon, demo light marker or switch/heating marker to open the Device status dialog. Accessible list entries provide alternatives to canvas taps. Live light markers continue to open the lighting controls directly. When supported entities are already explicitly assigned to the room, the dialog offers a shortcut to their existing controls. Whole-device assignment alone never enables or authorizes commands. To control an individual entity, assign it using the existing entity tools and explicitly enable live controls.

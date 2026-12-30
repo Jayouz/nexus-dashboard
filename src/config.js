@@ -42,8 +42,13 @@ const NexusConfig = (() => {
       for(const zone of NexusCore.zones(c))if(!layout.rooms.some(r=>r.id===zone)&&NexusLive.ids(c,zone).length)throw Error('Remove assigned lights from the room before deleting it.');
       for(const zone of NexusCore.zones(c))if(!layout.rooms.some(r=>r.id===zone)&&NexusLive.sensorIds(c,zone).length)throw Error('Remove assigned sensors from the room before deleting it.');
       for(const zone of NexusCore.zones(c))if(!layout.rooms.some(r=>r.id===zone)&&NexusLive.deviceIds(c,zone).length)throw Error('Remove assigned switches and thermostats before deleting it.');
-      c.lights=NexusLive.mappings(c);
-      c.layout=pruneMarkers(layout,c.lights,NexusLive.sensorMappings(c),NexusLive.deviceMappings(c));
+      // Layout placement may explicitly assign entities, including to newly created rooms.
+      const combined={...c,layout,lights:settings.lights??c.lights,sensors:settings.sensors??c.sensors,devices:settings.devices??c.devices,device_power:settings.device_power??c.device_power};
+      c.lights=NexusLive.mappings(combined);
+      c.sensors=NexusLive.sensorMappings(combined);
+      c.devices=NexusLive.deviceMappings(combined);
+      c.device_power=NexusLive.powerMappings(combined);
+      c.layout=pruneMarkers(layout,c.lights,c.sensors,c.devices);
     }
     else if(kind==='room'&&NexusCore.zones(c).includes(zone)){
       c.lights={...NexusLive.mappings(c)};

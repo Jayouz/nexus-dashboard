@@ -94,3 +94,10 @@ test('switch and climate markers use validated room-local coordinates',()=>{
  assert.throws(()=>C.layout({layout:{...l,device_markers:[{...m,entity_id:'lock.door'}]}}),/Device markers/);
  assert.throws(()=>C.layout({layout:{...l,device_markers:[{...m,y:0}]}}),/Device markers/);
 });
+test('whole-device markers use registry IDs, valid half-grid positions, and a single room',()=>{
+ const l=C.defaultLayout(),m={room:'Living room',device_id:'abc123',x:1.5,y:1};
+ l.hardware_markers=[m];assert.deepEqual(C.layout({layout:l}).hardware_markers,[m]);
+ l.hardware_markers.push({...m,room:'Kitchen'});assert.throws(()=>C.layout({layout:l}),/only one room/);
+ l.hardware_markers=[{...m,x:0}];assert.throws(()=>C.layout({layout:l}),/inside their room/);
+ l.hardware_markers=[{...m,device_id:'sensor.fake'}];assert.throws(()=>C.layout({layout:l}),/inside their room/);
+});

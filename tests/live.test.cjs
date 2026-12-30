@@ -113,3 +113,14 @@ test('switch and climate requests require explicit separate opt-in, mapping, ava
  assert.equal(L.deviceInfo(h,'climate.heat').unit,'°C');
  assert.deepEqual(json(L.deviceMappings(c)),{Kitchen:['switch.plug','climate.heat','climate.range','switch.dead']});
 });
+test('whole-device registry links only actual visible enabled members and reports live states',async()=>{
+ const calls=[],h={connected:true,states:{'sensor.battery':{state:'89',attributes:{unit_of_measurement:'%'}},'sensor.temp':{state:'21',attributes:{unit_of_measurement:'°C'}},'sensor.hidden':{state:'secret'}},async callWS(m){
+  calls.push(m.type);
+  return m.type==='config/device_registry/list'?[{id:'abc',name:'Sensor',name_by_user:'My sensor'},{id:'disabled',name:'Disabled',disabled_by:'user'}]:[{device_id:'abc',entity_id:'sensor.battery'},{device_id:'abc',entity_id:'sensor.temp'},{device_id:'abc',entity_id:'sensor.hidden',hidden_by:'user'},{device_id:'abc',entity_id:'sensor.disabled',disabled_by:'user'},{device_id:'abc',entity_id:'sensor.absent'},{device_id:'other',entity_id:'sensor.temp'}];
+ }};
+ const registry=await L.loadRegistry(h);assert.equal(registry.length,1);assert.equal(registry[0].name,'My sensor');
+ assert.deepEqual(calls,['config/device_registry/list','config/entity_registry/list']);
+ assert.deepEqual(json(L.hardwareReadings(h,registry[0]).map(e=>[e.id,e.value])),[['sensor.battery','89 %'],['sensor.temp','21 °C']]);
+ assert.ok(L.hardwareReadings({...h,connected:false},registry[0]).every(e=>e.value==='Unavailable'));
+ await assert.rejects(L.loadRegistry({...h,callWS:async()=>{throw Error('Forbidden')}}),/Forbidden/);
+});
