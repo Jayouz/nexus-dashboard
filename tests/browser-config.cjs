@@ -133,7 +133,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await tool('light');
   await dg.locator('[data-graph=light]').selectOption('light.desk');
   await tap(2,1);await dg.getByText('Light marker placed in draft.').waitFor();
-  await tap(7,1);await dg.getByText('Selected Kitchen. Choose a light and tap to place it.').waitFor();
+  await tap(7,1);await dg.getByText('Selected Renamed kitchen. Choose a light and tap to place it.').waitFor();
   assert.equal(await dg.locator('[data-graph=room]').inputValue(),'Kitchen');
   await tap(2.5,1);await dg.getByText('Selected Living room. Choose a light and tap to place it.').waitFor();
   await dg.locator('[data-graph=light]').selectOption('light.desk');
@@ -158,12 +158,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await dg.locator('[data-graph=room]').selectOption('Kitchen');
   await tool('light');await dg.locator('[data-graph=light]').selectOption('light.extra');
   await tap(1,1);await dg.getByText('Selected Living room. Choose a light and tap to place it.').waitFor();
-  await tap(8,1);await dg.getByText('Selected Kitchen. Choose a light and tap to place it.').waitFor();
+  await tap(8,1);await dg.getByText('Selected Renamed kitchen. Choose a light and tap to place it.').waitFor();
   await dg.locator('[data-graph=light]').selectOption('light.extra');
   await tap(8,1);await dg.getByText('Light marker placed in draft.').waitFor();
   await tool('sensor');await dg.locator('[data-graph=sensor]').selectOption('sensor.humidity');await tap(8,2);
   await dg.getByText('Sensor marker placed in draft.').waitFor();
-  await tool('device');await tap(1,1);await dg.getByText('Selected Living room. Choose a device and tap to place it.').waitFor();await tap(8,3);await dg.getByText('Selected Kitchen. Choose a device and tap to place it.').waitFor();await dg.locator('[data-graph=device]').selectOption('switch.extra');await tap(8,3);
+  await tool('device');await tap(1,1);await dg.getByText('Selected Living room. Choose a device and tap to place it.').waitFor();await tap(8,3);await dg.getByText('Selected Renamed kitchen. Choose a device and tap to place it.').waitFor();await dg.locator('[data-graph=device]').selectOption('switch.extra');await tap(8,3);
   await dg.getByText('Device marker placed in draft.').waitFor();
   assert.equal(await page.evaluate(()=>window.raw.views[0].cards[0].lights.Kitchen),'light.kitchen');
   if(process.env.SCREENSHOT_DIR){await dg.locator('.graph-stage').scrollIntoViewIfNeeded();await page.screenshot({path:process.env.SCREENSHOT_DIR+'/layout-workbench-'+width+'.png'});}
