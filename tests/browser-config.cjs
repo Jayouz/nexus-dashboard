@@ -11,13 +11,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
    window.raw={title:'NEXUS Test',views:[{title:'Command Bridge',path:'bridge',type:'panel',cards:[{type:'custom:nexus-dashboard',lights:{Kitchen:'light.kitchen'},other:'preserve'}]}]};
    window.writes=[];window.deviceCalls=[];window.mock={connected:true,config:{unit_system:{temperature:'°C'}},user:{is_admin:true},states:{'light.desk':{state:'on',attributes:{friendly_name:'Desk WLED',supported_color_modes:['rgbw'],brightness:128}},'light.kitchen':{state:'off',attributes:{friendly_name:'Kitchen lamp',supported_color_modes:['onoff']}},'light.bedside':{state:'off',attributes:{friendly_name:'Bedside',supported_color_modes:['color_temp']}},'sensor.temp':{state:'21',attributes:{friendly_name:'Temperature',device_class:'temperature',unit_of_measurement:'°C'}},'binary_sensor.window':{state:'off',attributes:{friendly_name:'Window contact',device_class:'window'}},'binary_sensor.motion':{state:'off',attributes:{friendly_name:'Motion sensor',device_class:'motion'}},'switch.plug':{state:'off',attributes:{friendly_name:'Smart plug'}},'sensor.power':{state:'12.3',attributes:{friendly_name:'Plug power',device_class:'power',unit_of_measurement:'W'}},'climate.heat':{state:'heat',attributes:{friendly_name:'Radiator thermostat',supported_features:1,min_temp:7,max_temp:28,target_temp_step:.5,temperature:20,current_temperature:19.5,hvac_modes:['off','heat'],hvac_action:'heating'}}},async callService(...a){window.deviceCalls.push(a)},async callWS(m){
     if(m.type==='config/device_registry/list')return [{id:'motion-hub',name:'Multi sensor',manufacturer:'Example',model:'MS1'},{id:'plug-hub',name:'Plug hardware'}];
-    if(m.type==='config/entity_registry/list')return [{entity_id:'sensor.temp',device_id:'motion-hub'},{entity_id:'sensor.humidity',device_id:'motion-hub'},{entity_id:'binary_sensor.motion',device_id:'motion-hub'},{entity_id:'sensor.battery',device_id:'motion-hub'},{entity_id:'switch.plug',device_id:'plug-hub'},{entity_id:'sensor.power',device_id:'plug-hub'}];
+    if(m.type==='config/entity_registry/list')return [{entity_id:'sensor.temp',device_id:'motion-hub'},{entity_id:'sensor.humidity',device_id:'motion-hub'},{entity_id:'binary_sensor.motion',device_id:'motion-hub'},{entity_id:'sensor.battery',device_id:'motion-hub'},{entity_id:'switch.status_led',device_id:'motion-hub'},{entity_id:'switch.plug',device_id:'plug-hub'},{entity_id:'sensor.power',device_id:'plug-hub'}];
     if(m.type==='lovelace/dashboards/list')return [{url_path:'nexus-test',mode:'storage'}];
     if(m.type==='lovelace/config')return structuredClone(window.raw);
     if(m.type==='lovelace/config/save'){window.writes.push(structuredClone(m));window.raw=structuredClone(m.config);return null}
     throw Error('Unexpected API call');
    }};
-   Object.assign(window.mock.states,{'light.extra':{state:'off',attributes:{friendly_name:'Extra lamp',supported_color_modes:['onoff']}},'sensor.humidity':{state:'52',attributes:{friendly_name:'Humidity',unit_of_measurement:'%',device_class:'humidity'}},'sensor.battery':{state:'89',attributes:{friendly_name:'Battery',unit_of_measurement:'%',device_class:'battery'}},'switch.extra':{state:'off',attributes:{friendly_name:'Extra switch'}}});
+   Object.assign(window.mock.states,{'light.extra':{state:'off',attributes:{friendly_name:'Extra lamp',supported_color_modes:['onoff']}},'sensor.humidity':{state:'52',attributes:{friendly_name:'Humidity',unit_of_measurement:'%',device_class:'humidity'}},'sensor.battery':{state:'89',attributes:{friendly_name:'Battery',unit_of_measurement:'%',device_class:'battery'}},'switch.extra':{state:'off',attributes:{friendly_name:'Extra switch'}},'switch.status_led':{state:'on',attributes:{friendly_name:'Status LED'}}});
    const card=document.querySelector('nexus-dashboard');card.setConfig(window.raw.views[0].cards[0]);card.hass=window.mock;
   });
   const c=page.locator('nexus-dashboard');
@@ -354,6 +354,38 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await settings.getByRole('button',{name:'Save configuration'}).click();
   await stats.getByText('88 %',{exact:true}).waitFor();
   assert.deepEqual(await page.evaluate(()=>window.raw.views[0].cards[0].layout.hardware_markers[0].hidden_sensors),['binary_sensor.motion']);
+  assert.equal(await page.evaluate(()=>window.deviceCalls.length),0);
+  // Switch visibility is independent of the switch state and the sensor preferences.
+  await stats.getByText('Status LED',{exact:true}).first().waitFor();
+  assert.equal(await stats.locator('[data-act=inspect-switch][data-value="switch.status_led"]').count(),2);
+  const switchWrites=await page.evaluate(()=>window.writes.length);
+  await stats.getByRole('button',{name:'Configure sensors'}).click();
+  await settings.getByRole('checkbox',{name:'Show Status LED',exact:true}).uncheck();
+  await settings.getByRole('button',{name:'Cancel',exact:true}).click();
+  assert.equal(await stats.locator('[data-act=inspect-switch][data-value="switch.status_led"]').count(),2);
+  assert.equal(await page.evaluate(()=>window.writes.length),switchWrites);
+  await stats.getByRole('button',{name:'Configure sensors'}).click();
+  await settings.getByRole('checkbox',{name:'Show Status LED',exact:true}).uncheck();
+  await settings.getByRole('button',{name:'Save configuration'}).click();
+  await stats.getByText(/1 switch\(es\) hidden/).waitFor();
+  assert.equal(await stats.locator('[data-reading-id="switch.status_led"]').count(),0);
+  assert.equal(await stats.locator('[data-act=inspect-switch][data-value="switch.status_led"]').count(),0);
+  assert.equal(await c.locator('[data-act=map-control][data-value="switch.status_led"]').count(),0);
+  assert.equal(await page.evaluate(()=>window.mock.states['switch.status_led'].state),'on');
+  assert.deepEqual(await page.evaluate(()=>window.raw.views[0].cards[0].layout.hardware_markers[0].hidden_switches),['switch.status_led']);
+  await stats.getByRole('button',{name:'Close',exact:true}).click();
+  await page.evaluate(()=>{const old=document.querySelector('nexus-dashboard'),fresh=document.createElement('nexus-dashboard');old.replaceWith(fresh);fresh.setConfig(window.raw.views[0].cards[0]);fresh.hass=window.mock});
+  await c.locator('[data-map-level]').selectOption('floor-1');
+  await c.getByRole('button',{name:'2D',exact:true}).click();
+  await c.locator('[data-act=map-inspect][data-value="motion-hub"]').click();
+  await stats.getByText(/1 switch\(es\) hidden/).waitFor();
+  assert.equal(await stats.locator('[data-reading-id="switch.status_led"]').count(),0);
+  await stats.getByRole('button',{name:'Configure sensors'}).click();
+  assert.equal(await settings.getByRole('checkbox',{name:'Show Status LED',exact:true}).isChecked(),false);
+  await settings.getByRole('checkbox',{name:'Show Status LED',exact:true}).check();
+  await settings.getByRole('button',{name:'Save configuration'}).click();
+  await stats.locator('[data-act=inspect-switch][data-value="switch.status_led"]').first().waitFor();
+  assert.equal(await page.evaluate(()=>!!window.raw.views[0].cards[0].layout.hardware_markers[0].hidden_switches),false);
   assert.equal(await page.evaluate(()=>window.deviceCalls.length),0);
 
   await stats.getByRole('button',{name:'Close',exact:true}).click();

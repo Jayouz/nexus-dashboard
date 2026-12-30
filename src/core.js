@@ -42,6 +42,7 @@ const NexusCore = (() => {
   const rectOverlap=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
   const featureSegment=(f,r)=>segment([r.x+f.a[0],r.y+f.a[1]],[r.x+f.b[0],r.y+f.b[1]]);
   const sensorId=id=>typeof id==='string'&&/^(sensor|binary_sensor)\.[a-z0-9_]+$/.test(id);
+  const switchId=id=>typeof id==='string'&&/^switch\.[a-z0-9_]+$/.test(id);
   const deviceId=id=>typeof id==='string'&&/^(switch|climate|humidifier)\.[a-z0-9_]+$/.test(id);
   const contactId=id=>typeof id==='string'&&/^binary_sensor\.[a-z0-9_]+$/.test(id);
   const covers=(s,t)=>s.k===t.k&&s.c===t.c&&s.lo<=t.lo&&s.hi>=t.hi;
@@ -107,6 +108,10 @@ const NexusCore = (() => {
       if(m.hidden_sensors!==undefined){
         if(!Array.isArray(m.hidden_sensors)||m.hidden_sensors.length>512||!m.hidden_sensors.every(sensorId))throw Error('Invalid hidden sensor list.');
         const hidden=[...new Set(m.hidden_sensors)].sort();if(hidden.length)out.hidden_sensors=hidden;
+      }
+      if(m.hidden_switches!==undefined){
+        if(!Array.isArray(m.hidden_switches)||m.hidden_switches.length>512||!m.hidden_switches.every(switchId))throw Error('Invalid hidden switch list.');
+        const hidden=[...new Set(m.hidden_switches)].sort();if(hidden.length)out.hidden_switches=hidden;
       }
       return out;
     });
@@ -195,6 +200,6 @@ const NexusCore = (() => {
     if(!v||['unavailable','unknown'].includes(v.state)) return null;
     return {value:String(v.state), unit:String(v.attributes?.unit_of_measurement??''),name:String(v.attributes?.friendly_name??id)};
   }
-  return {layout,hardwareId,sensorId,deviceId,contactId,interior,stairEndpoint,stairPoint,floorLevels,corners,edges,contains,parts,shapeFromPoints,featureFromLine,wallSegments,defaultLayout,zones,nextId,addRoom,syncRooms,initialState,metrics,editRoom,setTarget,scene,command,readEntity,palette,roomNames,effects,clamp};
+  return {layout,hardwareId,sensorId,switchId,deviceId,contactId,interior,stairEndpoint,stairPoint,floorLevels,corners,edges,contains,parts,shapeFromPoints,featureFromLine,wallSegments,defaultLayout,zones,nextId,addRoom,syncRooms,initialState,metrics,editRoom,setTarget,scene,command,readEntity,palette,roomNames,effects,clamp};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=NexusCore;

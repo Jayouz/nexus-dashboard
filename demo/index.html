@@ -42,6 +42,7 @@ const NexusCore = (() => {
   const rectOverlap=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
   const featureSegment=(f,r)=>segment([r.x+f.a[0],r.y+f.a[1]],[r.x+f.b[0],r.y+f.b[1]]);
   const sensorId=id=>typeof id==='string'&&/^(sensor|binary_sensor)\.[a-z0-9_]+$/.test(id);
+  const switchId=id=>typeof id==='string'&&/^switch\.[a-z0-9_]+$/.test(id);
   const deviceId=id=>typeof id==='string'&&/^(switch|climate|humidifier)\.[a-z0-9_]+$/.test(id);
   const contactId=id=>typeof id==='string'&&/^binary_sensor\.[a-z0-9_]+$/.test(id);
   const covers=(s,t)=>s.k===t.k&&s.c===t.c&&s.lo<=t.lo&&s.hi>=t.hi;
@@ -107,6 +108,10 @@ const NexusCore = (() => {
       if(m.hidden_sensors!==undefined){
         if(!Array.isArray(m.hidden_sensors)||m.hidden_sensors.length>512||!m.hidden_sensors.every(sensorId))throw Error('Invalid hidden sensor list.');
         const hidden=[...new Set(m.hidden_sensors)].sort();if(hidden.length)out.hidden_sensors=hidden;
+      }
+      if(m.hidden_switches!==undefined){
+        if(!Array.isArray(m.hidden_switches)||m.hidden_switches.length>512||!m.hidden_switches.every(switchId))throw Error('Invalid hidden switch list.');
+        const hidden=[...new Set(m.hidden_switches)].sort();if(hidden.length)out.hidden_switches=hidden;
       }
       return out;
     });
@@ -195,7 +200,7 @@ const NexusCore = (() => {
     if(!v||['unavailable','unknown'].includes(v.state)) return null;
     return {value:String(v.state), unit:String(v.attributes?.unit_of_measurement??''),name:String(v.attributes?.friendly_name??id)};
   }
-  return {layout,hardwareId,sensorId,deviceId,contactId,interior,stairEndpoint,stairPoint,floorLevels,corners,edges,contains,parts,shapeFromPoints,featureFromLine,wallSegments,defaultLayout,zones,nextId,addRoom,syncRooms,initialState,metrics,editRoom,setTarget,scene,command,readEntity,palette,roomNames,effects,clamp};
+  return {layout,hardwareId,sensorId,switchId,deviceId,contactId,interior,stairEndpoint,stairPoint,floorLevels,corners,edges,contains,parts,shapeFromPoints,featureFromLine,wallSegments,defaultLayout,zones,nextId,addRoom,syncRooms,initialState,metrics,editRoom,setTarget,scene,command,readEntity,palette,roomNames,effects,clamp};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=NexusCore;
 
@@ -307,7 +312,7 @@ const NexusLive = (() => {
     for(const marker of config.layout?.hardware_markers??[]){
       const device=registry?.find(d=>d.id===marker.device_id);
       for(const id of device?.entities??[]){
-        if(!NexusCore.deviceId(id)||assigned.has(id)||!Object.hasOwn(hass?.states??{},id))continue;
+        if(!NexusCore.deviceId(id)||assigned.has(id)||marker.hidden_switches?.includes(id)||!Object.hasOwn(hass?.states??{},id))continue;
         devices[marker.room]=[...(devices[marker.room]??[]),id];assigned.add(id);
       }
     }
@@ -480,11 +485,11 @@ const NexusConfig = (() => {
     if(kind==='monitor')c.read_only_entities=monitor(settings);
     else if(kind==='lighting')c.lights=NexusLive.mappings({...c,lights:settings.lights});
     else if(kind==='hardware'){
-      // Only this existing marker's sensor visibility is updated; no geometry or entity assignments.
+      // Only this existing marker's sensor and switch visibility is updated; no geometry or entity assignments.
       const layout=NexusCore.layout(c),draft=NexusCore.layout(settings);
       const m=(layout.hardware_markers??[]).find(m=>m.device_id===zone),selected=(draft.hardware_markers??[]).find(m=>m.device_id===zone);
       if(!m||!selected||m.room!==selected.room)throw Error('Device marker no longer exists in this room.');
-      if(selected.hidden_sensors?.length)m.hidden_sensors=[...selected.hidden_sensors];else delete m.hidden_sensors;
+      for(const key of ['hidden_sensors','hidden_switches']){if(selected[key]?.length)m[key]=[...selected[key]];else delete m[key];}
       c.layout=layout;
     }
     else if(kind==='layout'){
@@ -632,11 +637,12 @@ class NexusDashboard extends HTMLElement{
   const d=i.kind==='hardware'?this.hardware(i.id):this.hardwareRegistry?.find(d=>d.entities.includes(i.id));
   const isHardware=i.kind==='hardware',own=isHardware?null:NexusLive.entityReading(this._hass,i.id);
   const grouped=NexusLive.hardwareReadings(this._hass,d),marker=(this.config.layout.hardware_markers??[]).find(m=>m.room===i.room&&m.device_id===(isHardware?i.id:d?.id));
-  const visible=grouped.filter(e=>!marker?.hidden_sensors?.includes(e.id)),readings=isHardware?visible:[own,...visible.filter(e=>e.id!==i.id)];
+  const visible=grouped.filter(e=>!marker?.hidden_sensors?.includes(e.id)&&!marker?.hidden_switches?.includes(e.id)),readings=isHardware?visible:[own,...visible.filter(e=>e.id!==i.id)];
   const stat=e=>'<div class="inspect-stat" data-reading-id="'+esc(e.id)+'"><div><b>'+esc(e.name)+'</b></div><strong class="'+(e.available?'':'unavailable')+'">'+esc(e.value)+'</strong>'+e.details.map(([k,v])=>'<div class="inspect-detail"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'</div>';
   const linked=isHardware?[]:i.kind==='light'&&this.isLive||i.kind==='device'?[i.id]:[];
-  const controlIds=isHardware?grouped.map(e=>e.id).filter(id=>(this.isLive&&NexusLive.ids(this.config,i.room).includes(id))||this.controlIds(i.room).includes(id)):linked;
-  return '<div class="inspect-heading"><span class="caption">'+esc(this.roomName(i.room,true))+(controlIds.length?' · DEVICE STATUS':' · READ ONLY')+'</span><h3>'+esc(own?.name??d?.name??'Registered device')+'</h3>'+(d?'<p class="caption">'+esc([d.name,d.model].filter(Boolean).join(' · '))+'</p>':'')+'</div>'+(isHardware&&marker&&this.canEdit()?'<div class="inspect-visibility">'+this.btn('inspect-sensors','⚙ Configure sensors','aria-label="Configure sensors"')+'<span class="caption">'+((grouped.length-visible.length)?(grouped.length-visible.length)+' sensor(s) hidden':'Choose which readings appear')+'</span></div>':'')+(readings.length?'<div class="inspect-stats">'+readings.map(stat).join('')+'</div>':'<p class="notice">'+esc(this.registryRequest?'Loading device registry…':this.registryError||(grouped.length?'All sensor readings are hidden. Use Configure sensors to show them again.':'No readable entities for this device. It may be unavailable or removed from Home Assistant.'))+'</p>')+(this._hass?.connected===false?'<p class="notice">Home Assistant disconnected.</p>':'')+(controlIds.length?'<div class="inspect-actions">'+controlIds.map(id=>{
+  const controlIds=isHardware?visible.map(e=>e.id).filter(id=>(this.isLive&&NexusLive.ids(this.config,i.room).includes(id))||this.controlIds(i.room).includes(id)):linked;
+  const hiddenSensors=grouped.filter(e=>marker?.hidden_sensors?.includes(e.id)).length,hiddenSwitches=grouped.filter(e=>marker?.hidden_switches?.includes(e.id)).length,hiddenSummary=[hiddenSensors?hiddenSensors+' sensor(s) hidden':'',hiddenSwitches?hiddenSwitches+' switch(es) hidden':''].filter(Boolean).join(' · ');
+  return '<div class="inspect-heading"><span class="caption">'+esc(this.roomName(i.room,true))+(controlIds.length?' · DEVICE STATUS':' · READ ONLY')+'</span><h3>'+esc(own?.name??d?.name??'Registered device')+'</h3>'+(d?'<p class="caption">'+esc([d.name,d.model].filter(Boolean).join(' · '))+'</p>':'')+'</div>'+(isHardware&&marker&&this.canEdit()?'<div class="inspect-visibility">'+this.btn('inspect-sensors','⚙ Configure sensors','aria-label="Configure sensors"')+'<span class="caption">'+(hiddenSummary||'Choose which readings and controls appear')+'</span></div>':'')+(readings.length?'<div class="inspect-stats">'+readings.map(stat).join('')+'</div>':'<p class="notice">'+esc(this.registryRequest?'Loading device registry…':this.registryError||(grouped.length?'All readings are hidden. Use Configure sensors to show them again.':'No readable entities for this device. It may be unavailable or removed from Home Assistant.'))+'</p>')+(this._hass?.connected===false?'<p class="notice">Home Assistant disconnected.</p>':'')+(controlIds.length?'<div class="inspect-actions">'+controlIds.map(id=>{
     const e=NexusLive.deviceInfo(this._hass,id);
     return e?.domain==='switch'?'<div class="inspect-control-row"><b>'+esc(e.name)+'</b><div class="controlrow">'+['on','off'].map(action=>this.btn('inspect-switch',action==='on'?'Switch on':'Switch off','data-value="'+esc(id)+'" data-power="'+action+'" '+(!this.canInspectSwitch(id)||this.pending||!e.available?'disabled':''))).join('')+'</div></div>':this.btn('inspect-controls','Open controls · '+NexusLive.entityReading(this._hass,id).name,'data-value="'+esc(id)+'"');
   }).join('')+'</div>':'')+(i.message?'<p class="notice" role="status">'+esc(i.message)+'</p>':'');
@@ -645,7 +651,7 @@ class NexusDashboard extends HTMLElement{
  patchInspection(){const el=this.q('[data-inspection-body]');if(el){const markup=this.inspectionContent();if(el._inspectionMarkup!==markup){el.innerHTML=markup;el._inspectionMarkup=markup}}}
  canInspectSwitch(id){
   const i=this.inspection;if(!i||this.configDialog||this.editing||!this._connected||!this.isLive||!this.ready()||typeof this._hass?.callService!=='function'||!id?.startsWith('switch.')||!this.controlIds(i.room).includes(id))return false;
-  return i.kind==='hardware'?Boolean(this.hardware(i.id)?.entities.includes(id)):i.kind==='device'&&i.id===id;
+  return i.kind==='hardware'?Boolean(this.hardware(i.id)?.entities.includes(id)&&!(this.config.layout.hardware_markers??[]).find(m=>m.room===i.room&&m.device_id===i.id)?.hidden_switches?.includes(id)):i.kind==='device'&&i.id===id;
  }
  async inspectSwitch(id,action){
   if(this.pending||!this.canInspectSwitch(id))return;
@@ -674,18 +680,22 @@ class NexusDashboard extends HTMLElement{
  }
  sensorVisibilityFields(d,disabled){
   const m=(d.draft.layout.hardware_markers??[]).find(m=>m.device_id===d.zone),device=this.hardware(d.zone);
-  const ids=(device?.entities??[]).filter(C.sensorId),hidden=m?.hidden_sensors??[];
-  return '<p class="notice">Choose which sensors appear in '+esc(device?.name??'this device')+'’s status panel. This only changes NEXUS display preferences, not Home Assistant entities or automations.</p><div class="sensor-visibility-list">'+ids.map(id=>{
+  const sensors=(device?.entities??[]).filter(C.sensorId),switches=(device?.entities??[]).filter(C.switchId);
+  const rows=(ids,hidden)=>'<div class="sensor-visibility-list">'+ids.map(id=>{
    const e=NexusLive.entityReading(this._hass,id);
    return '<label class="sensor-visibility-row"><input type="checkbox" data-hardware-sensor="'+esc(id)+'" aria-label="Show '+esc(e.name)+'" '+(!hidden.includes(id)?'checked ':'')+disabled+'><span><b>'+esc(e.name)+'</b></span><span class="caption">'+esc(e.value)+'</span></label>';
-  }).join('')+'</div>'+(!ids.length?'<p class="notice">No sensor or binary sensor entities are registered for this device. Other device readings and controls are unchanged.</p>':'')+'<p class="caption">New sensors are shown by default. Changes are saved to this dashboard for all users.</p>';
+  }).join('')+'</div>';
+  return '<p class="notice">Choose the sensor readings and switch controls shown for '+esc(device?.name??'this device')+'. This changes NEXUS display preferences only, not the actual switch state, Home Assistant entities or automations.</p>'+
+  '<h3>Sensors</h3>'+(sensors.length?rows(sensors,m?.hidden_sensors??[]):'<p class="caption">No registered sensors.</p>')+
+  '<h3>Switches</h3>'+(switches.length?rows(switches,m?.hidden_switches??[]):'<p class="caption">No registered switches.</p>')+
+  '<p class="caption">Hidden switches are also omitted from automatically discovered controls. Separately assigned switches remain available. New entities are visible by default. Preferences are shared by users of this dashboard.</p>';
  }
  sensorVisibilityChange(e){
   const id=e.target.dataset.hardwareSensor,d=this.configDialog;if(!id)return false;
-  if(d?.kind!=='hardware'||!d.snapshot||this.configBusy||!this.canEdit()||!C.sensorId(id)||!this.hardware(d.zone)?.entities.includes(id))return true;
+  if(d?.kind!=='hardware'||!d.snapshot||this.configBusy||!this.canEdit()||!(C.sensorId(id)||C.switchId(id))||!this.hardware(d.zone)?.entities.includes(id))return true;
   const m=d.draft.layout.hardware_markers.find(m=>m.device_id===d.zone);if(!m)return true;
-  const hidden=new Set(m.hidden_sensors??[]);if(e.target.checked)hidden.delete(id);else hidden.add(id);
-  if(hidden.size)m.hidden_sensors=[...hidden].sort();else delete m.hidden_sensors;return true;
+  const key=C.switchId(id)?'hidden_switches':'hidden_sensors',hidden=new Set(m[key]??[]);if(e.target.checked)hidden.delete(id);else hidden.add(id);
+  if(hidden.size)m[key]=[...hidden].sort();else delete m[key];return true;
  }
  controlConfig(){return NexusLive.controlConfig(this.config,this.hardwareRegistry,this._hass)}
  controlIds(room){return NexusLive.deviceIds(this.controlConfig(),room)}
@@ -1320,7 +1330,7 @@ class NexusDashboard extends HTMLElement{
  else if(s.page==='systems')content=this.systems();
  else if(s.page==='assistant')content=this.assistant();
  if(!this.isLive)content+=this.devicePanel();this.deviceMarkupLast=this.deviceControls();
- this.shadowRoot.innerHTML='<style>'+NEXUS_STYLE+'</style><div class="app"><header class="header"><div class="brand"><div class="logo"><b>✧</b></div><div><div class="wordmark">NEXUS</div><div class="caps">Orbital home systems</div></div></div><div><div id="clock" class="clock"></div><div class="status '+(this.isLive?(this.ready()?'ha-online':'live-mode'):'')+'">'+(this.editing?'Edit mode':this.isLive?(this.ready()?'Home Assistant connected':'Home Assistant offline'):'Demo mode')+'</div></div></header><div class="frame '+(this.isLive?'live-frame':'')+'"><nav class="nav" aria-label="Dashboard">'+nav.map(([n,i,l])=>'<button data-act="page" data-value="'+n+'" '+(n===s.page?'aria-current="page"':'')+' style="--mobile-order:'+this.mobileOrderIndex('tabs',n)+'"><span class="symbol" aria-hidden="true">'+i+'</span>'+l+'</button>').join('')+'</nav><main><div class="top"><div><div class="caps">Residential command centre</div><h1>'+titles[s.page]+'</h1></div><div class="top-tools"><span class="caption">v0.2.0-alpha.18</span>'+this.btn('mobile-arrange','Arrange mobile')+((this.canEdit()||this.editing)?this.btn('edit-mode',this.editing?'Done':'⚙ Edit dashboard','aria-pressed="'+this.editing+'" '+(this.pending||this.configBusy?'disabled':'')):'')+'</div></div>'+this.modePanel()+content+(!this.isLive||s.page==='systems'?this.liveSection():'')+'</main></div><footer class="footer"><span>'+(this.isLive?'Home Assistant · reported states · assigned devices only':'All device controls simulated · no service calls')+'</span><span>HA test release</span></footer>'+this.configMarkup()+this.inspectionMarkup()+this.mobileArrangeMarkup()+'</div>';
+ this.shadowRoot.innerHTML='<style>'+NEXUS_STYLE+'</style><div class="app"><header class="header"><div class="brand"><div class="logo"><b>✧</b></div><div><div class="wordmark">NEXUS</div><div class="caps">Orbital home systems</div></div></div><div><div id="clock" class="clock"></div><div class="status '+(this.isLive?(this.ready()?'ha-online':'live-mode'):'')+'">'+(this.editing?'Edit mode':this.isLive?(this.ready()?'Home Assistant connected':'Home Assistant offline'):'Demo mode')+'</div></div></header><div class="frame '+(this.isLive?'live-frame':'')+'"><nav class="nav" aria-label="Dashboard">'+nav.map(([n,i,l])=>'<button data-act="page" data-value="'+n+'" '+(n===s.page?'aria-current="page"':'')+' style="--mobile-order:'+this.mobileOrderIndex('tabs',n)+'"><span class="symbol" aria-hidden="true">'+i+'</span>'+l+'</button>').join('')+'</nav><main><div class="top"><div><div class="caps">Residential command centre</div><h1>'+titles[s.page]+'</h1></div><div class="top-tools"><span class="caption">v0.2.0-alpha.19</span>'+this.btn('mobile-arrange','Arrange mobile')+((this.canEdit()||this.editing)?this.btn('edit-mode',this.editing?'Done':'⚙ Edit dashboard','aria-pressed="'+this.editing+'" '+(this.pending||this.configBusy?'disabled':'')):'')+'</div></div>'+this.modePanel()+content+(!this.isLive||s.page==='systems'?this.liveSection():'')+'</main></div><footer class="footer"><span>'+(this.isLive?'Home Assistant · reported states · assigned devices only':'All device controls simulated · no service calls')+'</span><span>HA test release</span></footer>'+this.configMarkup()+this.inspectionMarkup()+this.mobileArrangeMarkup()+'</div>';
  const dialog=this.q('.config-dialog:not(.inspect-dialog):not(.mobile-arrange-dialog)');if(dialog){dialog.addEventListener('cancel',e=>{e.preventDefault();if(this.configDialog?.confirmDelete)this.confirmRoomDelete(this.configDialog,false);else this.closeConfig()});dialog.showModal?.();this.setupGraph()}const inspection=this.q('.inspect-dialog');if(inspection){inspection.addEventListener('cancel',e=>{e.preventDefault();this.closeInspection()});inspection.showModal?.()}const arrange=this.q('.mobile-arrange-dialog');if(arrange){arrange.addEventListener('cancel',e=>{e.preventDefault();this.mobileArrange=null;this.render()});arrange.showModal?.()}if(this.isLive)this.liveStructureLast=this.liveStructure();this.clock();this.live();this.paintStrip();requestAnimationFrame(()=>this.draw());
  }
  live(){const d=this.q('#live');if(!d)return;d.replaceChildren();for(const id of this.config.read_only_entities??[]){const e=C.readEntity(this._hass,id),row=document.createElement('div'),label=document.createElement('span'),val=document.createElement('b');row.className='row';val.className='liveval';label.textContent=NexusLive.name(this._hass,id);val.textContent=e?e.value+(e.unit?' '+e.unit:''):'Unavailable';row.append(label,val);d.append(row)}}

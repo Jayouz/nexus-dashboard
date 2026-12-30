@@ -1,3 +1,10 @@
+## v0.2.0-alpha.19 — Switch visibility (unpublished)
+
+- Configure sensors now includes separate sensor and switch sections for placed whole devices.
+- Hide switch readings and direct controls from the device popup and automatically discovered control lists; explicitly assigned switch controls remain available.
+- Visibility is saved with the whole-device marker, persists across reloads and movement, and never changes switch state, device registry or automations.
+- Added regression tests for cancellation, persistence, re-enabling and independent assignments.
+
 ## v0.2.0-alpha.18 — Mobile arrangement, placement and climate controls (unpublished)
 
 - Reorder Bridge panels and navigation tabs on narrow screens using Arrange mobile; preferences are local to the browser/dashboard.

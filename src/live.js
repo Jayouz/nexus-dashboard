@@ -106,7 +106,7 @@ const NexusLive = (() => {
     for(const marker of config.layout?.hardware_markers??[]){
       const device=registry?.find(d=>d.id===marker.device_id);
       for(const id of device?.entities??[]){
-        if(!NexusCore.deviceId(id)||assigned.has(id)||!Object.hasOwn(hass?.states??{},id))continue;
+        if(!NexusCore.deviceId(id)||assigned.has(id)||marker.hidden_switches?.includes(id)||!Object.hasOwn(hass?.states??{},id))continue;
         devices[marker.room]=[...(devices[marker.room]??[]),id];assigned.add(id);
       }
     }

@@ -148,3 +148,12 @@ test('AC fan, swing, preset and dehumidifier controls respect reported capabilit
  assert.deepEqual(json(r('humidifier.dry','mode','boost')).data,{mode:'boost'});
  assert.equal(r('humidifier.dry','fan','high'),null);
 });
+
+test('hidden whole-device switches are not automatically discovered but remain independently assignable',()=>{
+ const c={devices:{Kitchen:['switch.explicit']},layout:JSON.parse(JSON.stringify(C.defaultLayout()))};
+ c.layout.hardware_markers=[{room:'Kitchen',device_id:'hub',x:1,y:1,hidden_switches:['switch.hidden','switch.explicit']}];
+ const h={states:{'switch.hidden':{state:'on'},'switch.explicit':{state:'off'},'switch.visible':{state:'off'}}};
+ const r=[{id:'hub',entities:['switch.hidden','switch.explicit','switch.visible']}];
+ assert.deepEqual(json(L.controlConfig(c,r,h).devices),{Kitchen:['switch.explicit','switch.visible']});
+ assert.equal(h.states['switch.hidden'].state,'on');
+});

@@ -230,3 +230,16 @@ test('device sensor visibility saves only marker preferences, survives movement 
  reset.layout.hardware_markers[0].hidden_sensors=['switch.plug'];
  assert.throws(()=>C.normalize(reset),/Invalid hidden sensor list/);
 });
+
+test('switch visibility is validated, saved with sensor preferences and preserved by marker movement',async()=>{
+ const f=fixture(),card=f.raw().views[0].cards[0];card.layout=clone(C.normalize(card).layout);card.layout.hardware_markers=[{room:'Living room',device_id:'hub',x:2,y:2,hidden_sensors:['sensor.battery']}];
+ card.devices={'Living room':['switch.explicit']};
+ const snap=await C.load(f.h,path),draft=clone(snap.settings);
+ draft.layout.hardware_markers[0].hidden_switches=['switch.z','switch.a','switch.z'];
+ const updated=await C.save(f.h,path,snap,draft,'hardware','hub'),m=clone(updated.layout.hardware_markers[0]);
+ assert.deepEqual(m.hidden_switches,['switch.a','switch.z']);assert.deepEqual(m.hidden_sensors,['sensor.battery']);
+ assert.deepEqual(f.raw().views[0].cards[0].devices,{'Living room':['switch.explicit']});
+ const moved=C.editMarker(updated,{kind:'hardware',room:'Living room',id:'hub'},'move',{room:'Kitchen',x:7,y:2});
+ assert.deepEqual(clone(moved.layout.hardware_markers[0].hidden_switches),['switch.a','switch.z']);
+ draft.layout.hardware_markers[0].hidden_switches=['sensor.battery'];assert.throws(()=>C.normalize(draft),/Invalid hidden switch list/);
+});

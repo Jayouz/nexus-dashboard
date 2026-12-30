@@ -109,3 +109,7 @@ Open a placed whole device on the floor plan and choose **Configure sensors** as
 ### Placement and whole-device controls (alpha.18)
 
 In a placement tool, tapping a different room selects it without placing anything. Choose an entity and tap inside the selected room to place the marker. Whole-device markers now expose registered, enabled switch and climate/humidifier members as controls in the assigned room, unless an individual entity is explicitly assigned elsewhere. The marker does not modify HA areas or registry data.
+
+### Switch visibility (alpha.19)
+
+Open a whole-device marker and choose **Configure sensors**. The separate Switches section controls which registered switch members appear in the device popup and automatically discovered controls. Uncheck to hide and save, or recheck to restore. Independently assigned switches remain available in their own controls. Existing sensor preferences are preserved. This changes display preferences only, not switch power or Home Assistant configuration.
