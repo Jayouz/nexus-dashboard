@@ -1717,7 +1717,7 @@ class NexusDashboard extends HTMLElement{
  tabVisible(id){return !this.mobileOrder?.hiddenTabs?.includes(id)}
  openMobileArrange(){
   if(this.pending||this.configDialog||this.inspection||this.mobileArrange)return;
-  this.clearAdjustments();this.mobileArrange=this.normalizePreferences(this.mobileOrder);this.settingsProfile=this.layoutProfile();this.render();
+  this.clearAdjustments();this.settingsProfile=this.layoutProfile();this.mobileArrange=this.normalizePreferences(this.mobileOrder);this.render();
  }
  mobileArrangeMarkup(){
   const d=this.mobileArrange;if(!d)return '';

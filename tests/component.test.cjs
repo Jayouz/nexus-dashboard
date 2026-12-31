@@ -167,7 +167,9 @@ test('edit history is bounded, profile-specific, supports redo and reset, and ne
  d=card.normalizePreferences(card.mobileOrder);card.setBridgeHeight(d,'map',480);card.commitBridgeGeometry(d);
  card.undoBridgeMove();assert.equal(card.mobileOrder.heights.map,0);card.undoBridgeMove();assert.equal(card.bridgeColumns(),2);
  card.undoBridgeMove(true);assert.equal(card.bridgeColumns(),1);card.undoBridgeMove(true);assert.equal(card.mobileOrder.heights.map,480);
+ card.openMobileArrange();assert.equal(card.settingsProfile,'tablet');card.mobileArrangeAction('mobile-cancel',{dataset:{}});
  card.switchLayoutPreview('phone');assert.equal(card.bridgeColumns(),1);assert.equal(card.historyFor().undo.length,0);
+ card.openMobileArrange();assert.equal(card.settingsProfile,'phone');assert.match(card.mobileArrangeMarkup(),/Bridge panels · Phone/);card.mobileArrangeAction('mobile-cancel',{dataset:{}});
  card.switchLayoutPreview('tablet');assert.equal(card.mobileOrder.heights.map,480);card.resetBridgeLayout();card.resetBridgeLayout(true);assert.equal(card.bridgeColumns(),2);
  card.undoBridgeMove();assert.equal(card.bridgeColumns(),1);assert.equal(card.mobileOrder.heights.map,480);
  card.switchLayoutPreview('desktop');assert.equal(JSON.stringify(card.mobileOrder.desktopPanels),desktopOrder);assert.equal(JSON.stringify(card.config),original);
