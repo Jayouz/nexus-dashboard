@@ -130,7 +130,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
    const choose=async(v)=>{await pick(v).click();await page.waitForFunction(v=>document.querySelector('nexus-dashboard').shadowRoot.querySelector('.app').dataset.layoutProfile===v,v)};
    await choose('tablet');assert.equal(await grid.getAttribute('data-grid-columns'),'2');
    assert.ok((await profile.boundingBox()).width<=821);
-   await c.getByRole('button',{name:'1 columns',exact:true}).click();assert.equal(await grid.getAttribute('data-grid-columns'),'1');
+   await c.getByRole('button',{name:'1 column',exact:true}).click();assert.equal(await grid.getAttribute('data-grid-columns'),'1');
    await c.getByRole('button',{name:'2 columns',exact:true}).click();
    await c.getByRole('button',{name:'Undo last move'}).click();assert.equal(await grid.getAttribute('data-grid-columns'),'1');
    await c.getByRole('button',{name:'Undo last move'}).click();assert.equal(await grid.getAttribute('data-grid-columns'),'2');
@@ -139,12 +139,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
    await settings.getByRole('button',{name:'Hide Devices on tablet',exact:true}).click();
    await settings.locator('[data-act=mobile-position][data-value=right]').click();
    await settings.locator('[data-act=mobile-controls][data-value=compact]').click();
-   await settings.locator('[data-act=mobile-map-mode][data-value=2d]').click();
+   await settings.locator('[data-act=mobile-map-mode][data-value="2d"]').click();
    await settings.locator('[data-profile-panel-height=lighting]').selectOption('480');
    await settings.getByRole('button',{name:'Save order'}).click();
    assert.equal(await profile.getAttribute('data-control-density'),'compact');
    assert.equal(await c.locator('.frame').getAttribute('data-nav-position'),'right');
-   assert.equal(await c.locator('[data-act=map-mode][data-value=2d]').getAttribute('aria-pressed'),'true');
+   assert.equal(await c.locator('[data-act=map-mode][data-value="2d"]').getAttribute('aria-pressed'),'true');
    assert.equal(await c.locator('[data-bridge-panel=lighting]').evaluate(el=>getComputedStyle(el).minHeight),'480px');
    await c.getByRole('button',{name:'Undo last move'}).click();assert.equal(await profile.getAttribute('data-control-density'),'standard');
    await c.getByRole('button',{name:'Redo',exact:true}).click();assert.equal(await profile.getAttribute('data-control-density'),'compact');

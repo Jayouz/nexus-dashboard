@@ -106,18 +106,18 @@ Choose the navigation bar position in Arrange mobile. Device symbols distinguish
 
 ### Alpha.22 personalisation
 
-Settings includes navigation visibility and arrangement, independent desktop/mobile Bridge layouts, half/full desktop panel widths and floor-plan height. Shared admin device names/icons use stable Home Assistant IDs and do not modify the registry or send actions. Browser layout settings are local and do not change the shared dashboard configuration.
+Settings includes navigation visibility and arrangement, independent desktop, tablet and phone Bridge layouts, panel sizes and floor-plan display preferences. Shared admin device names/icons use stable Home Assistant IDs and do not modify the registry or send actions. Browser layout settings are local and do not change the shared dashboard configuration.
 
 ### Alpha.23 live-test improvements
 
 - Settings puts Device names & icons first. Administrators can also use Name & icon on selected lights, device controls and floor-plan device status.
-- Show/hide Bridge panels directly in desktop settings. Visibility is shared across screen sizes in the browser.
+- Show/hide Bridge panels directly in desktop settings. In Alpha 23 visibility was shared across screen sizes; Alpha 24 separates it by profile.
 - On the Power tab, select a plug and choose Link power sensor or Change power sensor. The read-only link does not require a separate room sensor assignment. Power sensors reporting W, kW or mW can be recognised without a device class; energy totals in kWh are excluded.
 - Climate target controls are centred and styled by the reported HVAC mode.
 
 ### Direct Bridge layout editing
 
-Open **Edit dashboard** on the Command Bridge. Drag a panel by its Move handle; a floating preview follows your finger or mouse, the cyan insertion line shows where it will land, and panels glide into place on release. Desktop panels snap into the selected column grid, while phones use a separate vertical panel order. Use the arrow buttons or arrow keys on a focused handle as an alternative, and Undo last move to reverse the latest move. Desktop widths can be toggled on the panel toolbar. Moves save locally on release; Escape or a cancelled gesture discards the in-progress move. Press Done to exit. No Home Assistant device commands or shared configuration writes are made by arranging panels.
+Open **Edit dashboard** on the Command Bridge. Drag a panel by its Move handle; a floating preview follows your finger or mouse, the cyan insertion line shows where it will land, and panels glide into place on release. Desktop panels snap into the selected column grid, while phones use a separate vertical panel order. Use the arrow buttons or arrow keys on a focused handle as an alternative, and Undo last move and Redo to step through the current layout’s edit history. Desktop widths can be toggled on the panel toolbar. Moves save locally on release; Escape or a cancelled gesture discards the in-progress move. Press Done to exit. No Home Assistant device commands or shared configuration writes are made by arranging panels.
 
 ### Alpha.24 resizable Bridge grid
 
