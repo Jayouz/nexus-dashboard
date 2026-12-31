@@ -123,6 +123,65 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
    }
    assert.equal(await page.evaluate(()=>window.writes.length+window.deviceCalls.length),0);
   }
+  // Profile preview, per-profile history and settings, real viewport changes, reset isolation.
+  if(width===1440){
+   const profile=c.locator('.app'),grid=c.locator('.bridge-panels'),pick=v=>c.locator('[data-act=panel-preview][data-value="'+v+'"]'),settings=c.getByRole('dialog',{name:'Dashboard settings'});
+   const desktop=await page.evaluate(()=>JSON.stringify(document.querySelector('nexus-dashboard').layoutProfiles.desktop));
+   const choose=async(v)=>{await pick(v).click();await page.waitForFunction(v=>document.querySelector('nexus-dashboard').shadowRoot.querySelector('.app').dataset.layoutProfile===v,v)};
+   await choose('tablet');assert.equal(await grid.getAttribute('data-grid-columns'),'2');
+   assert.ok((await profile.boundingBox()).width<=821);
+   await c.getByRole('button',{name:'1 columns',exact:true}).click();assert.equal(await grid.getAttribute('data-grid-columns'),'1');
+   await c.getByRole('button',{name:'2 columns',exact:true}).click();
+   await c.getByRole('button',{name:'Undo last move'}).click();assert.equal(await grid.getAttribute('data-grid-columns'),'1');
+   await c.getByRole('button',{name:'Undo last move'}).click();assert.equal(await grid.getAttribute('data-grid-columns'),'2');
+   await c.getByRole('button',{name:'Redo',exact:true}).click();assert.equal(await grid.getAttribute('data-grid-columns'),'1');
+   await c.getByRole('button',{name:'Settings / Arrange mobile'}).click();
+   await settings.getByRole('button',{name:'Hide Devices on tablet',exact:true}).click();
+   await settings.locator('[data-act=mobile-position][data-value=right]').click();
+   await settings.locator('[data-act=mobile-controls][data-value=compact]').click();
+   await settings.locator('[data-act=mobile-map-mode][data-value=2d]').click();
+   await settings.locator('[data-profile-panel-height=lighting]').selectOption('480');
+   await settings.getByRole('button',{name:'Save order'}).click();
+   assert.equal(await profile.getAttribute('data-control-density'),'compact');
+   assert.equal(await c.locator('.frame').getAttribute('data-nav-position'),'right');
+   assert.equal(await c.locator('[data-act=map-mode][data-value=2d]').getAttribute('aria-pressed'),'true');
+   assert.equal(await c.locator('[data-bridge-panel=lighting]').evaluate(el=>getComputedStyle(el).minHeight),'480px');
+   await c.getByRole('button',{name:'Undo last move'}).click();assert.equal(await profile.getAttribute('data-control-density'),'standard');
+   await c.getByRole('button',{name:'Redo',exact:true}).click();assert.equal(await profile.getAttribute('data-control-density'),'compact');
+   if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/profile-tablet.png',fullPage:true});
+   await choose('phone');assert.ok((await profile.boundingBox()).width<=391);assert.equal(await grid.getAttribute('data-grid-columns'),'1');
+   assert.equal(await c.getByRole('button',{name:'Undo last move'}).isDisabled(),true);
+   await c.getByRole('button',{name:'Settings / Arrange mobile'}).click();await settings.getByRole('button',{name:'Hide Floor plan',exact:true}).click();
+   await settings.locator('[data-act=mobile-position][data-value=bottom]').click();await settings.getByRole('button',{name:'Save order'}).click();
+   await c.getByRole('button',{name:'Reset phone layout',exact:true}).click();
+   await c.getByRole('button',{name:'Cancel reset',exact:true}).click();assert.equal(await c.locator('.frame').getAttribute('data-nav-position'),'bottom');
+   await c.getByRole('button',{name:'Reset phone layout',exact:true}).click();await c.getByRole('button',{name:'Confirm reset',exact:true}).click();
+   assert.equal(await c.locator('.frame').getAttribute('data-nav-position'),'auto');
+   await c.getByRole('button',{name:'Undo last move'}).click();assert.equal(await c.locator('.frame').getAttribute('data-nav-position'),'bottom');
+   if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/profile-phone.png',fullPage:true});
+   await pick('auto').click();assert.equal(await profile.getAttribute('data-layout-profile'),'desktop');
+   assert.equal(await page.evaluate(()=>JSON.stringify(document.querySelector('nexus-dashboard').layoutProfiles.desktop)),desktop);
+   // Desktop preview does not leak into live mode. Real tablet and phone sizes activate their stored profiles.
+   await page.setViewportSize({width:820,height:1100});await page.waitForFunction(()=>document.querySelector('nexus-dashboard').layoutProfile()==='tablet'&&document.querySelector('nexus-dashboard').activeLayoutProfile==='tablet');
+   await c.getByRole('button',{name:'Done',exact:true}).click();
+   assert.equal(await c.locator('[data-bridge-panel=devices]').count(),0);
+   assert.equal(await grid.getAttribute('data-grid-columns'),'1');
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   await page.setViewportSize({width:1000,height:700});await page.waitForFunction(()=>document.querySelector('nexus-dashboard').activeLayoutProfile==='tablet');assert.equal(await grid.getAttribute('data-grid-columns'),'1');
+   await page.setViewportSize({width:390,height:844});await page.waitForFunction(()=>document.querySelector('nexus-dashboard').activeLayoutProfile==='phone');
+   assert.equal(await c.locator('[data-bridge-panel=map]').count(),0);
+   await page.evaluate(()=>{const card=document.querySelector('nexus-dashboard');card.loadMobileOrder();card.render()});
+   assert.equal(await c.locator('[data-bridge-panel=map]').count(),0);
+   // Reset each test profile before returning to the main regression suite.
+   for(const w of [390,820]){
+    await page.setViewportSize({width:w,height:1000});await page.waitForFunction(w=>document.querySelector('nexus-dashboard').activeLayoutProfile===(w===390?'phone':'tablet'),w);
+    await c.getByRole('button',{name:'Settings / Arrange mobile'}).click();await settings.getByRole('button',{name:'Reset order'}).click();await settings.getByRole('button',{name:'Save order'}).click();
+   }
+   await page.setViewportSize({width,height});await page.waitForFunction(()=>document.querySelector('nexus-dashboard').activeLayoutProfile==='desktop');
+   assert.equal(await c.locator('[data-bridge-panel=map]').count(),1);
+   await c.getByRole('button',{name:'Edit dashboard'}).click();
+   assert.equal(await page.evaluate(()=>window.writes.length+window.deviceCalls.length),0);
+  }
   const visibleRoom=c.locator('.cog[data-value="Living room"]:visible');
   await visibleRoom.click();
   const dg=c.getByRole('dialog');

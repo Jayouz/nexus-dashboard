@@ -1,5 +1,7 @@
-## v0.2.0-alpha.24 — Resizable Bridge grid (unpublished)
+## v0.2.0-alpha.24 — Responsive dashboard customisation (unpublished)
 
+- Independent desktop, tablet and phone layouts with per-profile panel order, visibility, sizes, navigation, control spacing and floor-plan view. Existing preferences migrate without changing Home Assistant room or device configurations.
+- Edit previews constrain the dashboard to actual phone/tablet widths. Undo and redo up to twenty changes per profile during an edit session; confirmed reset affects only the selected profile.
 - Choose a two-, three- or four-column desktop grid; narrower dashboards automatically cap the visible column count.
 - Resize panels directly via mouse or keyboard, with live snapped width and height previews. Height expands the floor-plan canvas or sets a non-clipping minimum for other panels.
 - Keep separate desktop and mobile order, retain old half/full settings, and restore the previous geometry with Undo.

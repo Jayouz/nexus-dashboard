@@ -30,10 +30,11 @@ const deviceIcons={
  led:['LED strip','M3 7h18v10H3zM7 10v4m5-4v4m5-4v4'],
  outlet:['Wall socket','M3 3h18v18H3zM8 7v4m8-4v4m-4 3v3']
 };
+const layoutProfileNames={desktop:'Desktop',tablet:'Tablet',phone:'Phone'};
 const navPositions=['auto','top','bottom','left','right'];
 class NexusDashboard extends HTMLElement{
- constructor(){super();this.attachShadow({mode:'open'});this.s=C.initialState();this.mobileOrder=null;this.mobileArrange=null;this.panelDrag=null;this.panelUndo=null;this.config=NexusConfig.normalize({});this.mapLevel='all';this.mapMode='3d';this.mapStack=false;this._hass=null;this._haContext=false;this.deviceZone=null;this.deviceId=null;this.deviceMessage='';this.hardwareRegistry=null;this.registryError='';this.registryRequest=null;this.inspection=null;this.pending=false;this.powerPending=false;this.editing=false;this.configDialog=null;this.configBusy=false;this.configStatus='';this.liveZone=C.roomNames[0];this.liveId=null;this.liveAll=false;this.liveDraft={};this.liveMessage='';this.adjustQueue=new Map();this.adjustTimer=null;this.adjustEpoch=0;this.adjustLast=0;this.lastColorInput=null;this.colorSelection=null;this.phase=0;this._connected=false;this._click=this.click.bind(this);this._input=this.input.bind(this);this._submit=this.submit.bind(this);this._change=this.change.bind(this);this._blur=this.blurLive.bind(this);this._placementKey=this.placementKey.bind(this);this._panelDown=this.panelPointerDown.bind(this);this._panelMove=this.panelPointerMove.bind(this);this._panelEnd=this.panelPointerEnd.bind(this);this._panelKey=this.panelKey.bind(this);}
- setConfig(c){if(c?.type==='custom:nexus-dashboard')this._haContext=true;this.clearAdjustments();this.liveAll=false;this.config=NexusConfig.normalize(c);this.inspection=null;this.syncLayout();if(this._connected)this.ensureHardware();if(!this.configBusy){this.configDialog=null;this.configStatus='';}if(this._connected)this.render();}
+ constructor(){super();this.attachShadow({mode:'open'});this.s=C.initialState();this.mobileOrder=null;this.mobileArrange=null;this.panelDrag=null;this.panelUndo=null;this.layoutProfiles=null;this.activeLayoutProfile=null;this.layoutPreview='auto';this.layoutHistory={};this.resetLayoutConfirm=false;this.config=NexusConfig.normalize({});this.mapLevel='all';this.mapMode='3d';this.mapStack=false;this._hass=null;this._haContext=false;this.deviceZone=null;this.deviceId=null;this.deviceMessage='';this.hardwareRegistry=null;this.registryError='';this.registryRequest=null;this.inspection=null;this.pending=false;this.powerPending=false;this.editing=false;this.configDialog=null;this.configBusy=false;this.configStatus='';this.liveZone=C.roomNames[0];this.liveId=null;this.liveAll=false;this.liveDraft={};this.liveMessage='';this.adjustQueue=new Map();this.adjustTimer=null;this.adjustEpoch=0;this.adjustLast=0;this.lastColorInput=null;this.colorSelection=null;this.phase=0;this._connected=false;this._click=this.click.bind(this);this._input=this.input.bind(this);this._submit=this.submit.bind(this);this._change=this.change.bind(this);this._blur=this.blurLive.bind(this);this._placementKey=this.placementKey.bind(this);this._panelDown=this.panelPointerDown.bind(this);this._panelMove=this.panelPointerMove.bind(this);this._panelEnd=this.panelPointerEnd.bind(this);this._panelKey=this.panelKey.bind(this);}
+ setConfig(c){if(c?.type==='custom:nexus-dashboard')this._haContext=true;this.clearAdjustments();this.liveAll=false;this.config=NexusConfig.normalize(c);this.inspection=null;this.syncLayout();if(this.mobileOrder)this.applyProfileMap(this.mobileOrder);if(this._connected)this.ensureHardware();if(!this.configBusy){this.configDialog=null;this.configStatus='';}if(this._connected)this.render();}
  get isLive(){return this._haContext}
  ready(){return Boolean(this._hass?.states&&this._hass.connected!==false)}
  canControl(){return this.isLive&&this._connected&&this.ready()&&!this.editing&&!this.configDialog&&!this.inspection&&!this.mobileArrange&&typeof this._hass.callService==='function'}
@@ -56,7 +57,7 @@ class NexusDashboard extends HTMLElement{
  static getConfigElement(){return document.createElement('nexus-dashboard-editor')}
  static getStubConfig(){return {lights:{}}}
  getCardSize(){return 12}
- connectedCallback(){if(this._connected)return;this._connected=true;this.loadMobileOrder();this.ensureHardware();if((this.clientWidth>0&&this.clientWidth<=650)||matchMedia('(max-width: 650px)').matches)this.mapLevel=this.config.layout.levels[0].id;this.shadowRoot.addEventListener('click',this._click);this.shadowRoot.addEventListener('keydown',this._placementKey);this.shadowRoot.addEventListener('pointerdown',this._panelDown);this.shadowRoot.addEventListener('pointermove',this._panelMove);for(const event of ['pointerup','pointercancel','lostpointercapture'])this.shadowRoot.addEventListener(event,this._panelEnd);this.shadowRoot.addEventListener('keydown',this._panelKey);this.shadowRoot.addEventListener('input',this._input);this.shadowRoot.addEventListener('change',this._change);this.shadowRoot.addEventListener('focusout',this._blur);this.shadowRoot.addEventListener('submit',this._submit);this.observer=new ResizeObserver(()=>this.onBridgeResize());this.observer.observe(this);this.timer=setInterval(()=>{this.phase++;if(!matchMedia('(prefers-reduced-motion: reduce)').matches)this.paintStrip();this.clock()},100);this.render();}
+ connectedCallback(){if(this._connected)return;this._connected=true;this.loadMobileOrder();this.ensureHardware();this.shadowRoot.addEventListener('click',this._click);this.shadowRoot.addEventListener('keydown',this._placementKey);this.shadowRoot.addEventListener('pointerdown',this._panelDown);this.shadowRoot.addEventListener('pointermove',this._panelMove);for(const event of ['pointerup','pointercancel','lostpointercapture'])this.shadowRoot.addEventListener(event,this._panelEnd);this.shadowRoot.addEventListener('keydown',this._panelKey);this.shadowRoot.addEventListener('input',this._input);this.shadowRoot.addEventListener('change',this._change);this.shadowRoot.addEventListener('focusout',this._blur);this.shadowRoot.addEventListener('submit',this._submit);this.observer=new ResizeObserver(()=>this.onBridgeResize());this.observer.observe(this);this.timer=setInterval(()=>{this.phase++;if(!matchMedia('(prefers-reduced-motion: reduce)').matches)this.paintStrip();this.clock()},100);this.render();}
  disconnectedCallback(){this.cancelPanelDrag();this.panelUndo=null;this._connected=false;this.mobileArrange=null;this.inspection=null;this.hardwareRegistry=null;this.registryRequest=null;this.editing=false;this.configDialog=null;this.clearAdjustments();clearInterval(this.timer);this.observer?.disconnect();this.shadowRoot.removeEventListener('click',this._click);this.shadowRoot.removeEventListener('keydown',this._placementKey);this.shadowRoot.removeEventListener('pointerdown',this._panelDown);this.shadowRoot.removeEventListener('pointermove',this._panelMove);for(const event of ['pointerup','pointercancel','lostpointercapture'])this.shadowRoot.removeEventListener(event,this._panelEnd);this.shadowRoot.removeEventListener('keydown',this._panelKey);this.shadowRoot.removeEventListener('input',this._input);this.shadowRoot.removeEventListener('change',this._change);this.shadowRoot.removeEventListener('focusout',this._blur);this.shadowRoot.removeEventListener('submit',this._submit);}
  syncLayout(){C.syncRooms(this.s,this.config);if(!this.zones().includes(this.liveZone)||!NexusLive.ids(this.config,this.liveZone).length){this.liveZone=this.zones().find(z=>NexusLive.ids(this.config,z).length)??this.zones()[0];this.liveId=null}if(!NexusLive.ids(this.config,this.liveZone).includes(this.liveId))this.liveId=NexusLive.ids(this.config,this.liveZone)[0]??null;if(!this.config.layout.levels.some(l=>l.id===this.mapLevel))this.mapLevel='all';if(!this.controlIds(this.deviceZone).includes(this.deviceId)){this.deviceZone=this.zones().find(z=>this.controlIds(z).length)??null;this.deviceId=this.controlIds(this.deviceZone)[0]??null}}
  zones(){return C.zones(this.config)}
@@ -418,9 +419,9 @@ class NexusDashboard extends HTMLElement{
  }
  async toggleEdit(){
   if(this.pending||this.configBusy)return;
-  if(this.editing){this.cancelPanelDrag();this.panelUndo=null;this.editing=false;this.configDialog=null;this.configStatus='';this.render();return}
+  if(this.editing){this.cancelPanelDrag();this.layoutPreview='auto';this.layoutHistory={};this.resetLayoutConfirm=false;this.panelUndo=null;this.editing=false;this.configDialog=null;this.configStatus='';this.render();return}
   if(!this.canEdit())return;
-  this.clearAdjustments();this.inspection=null;this.panelUndo=null;this.editing=true;this.configStatus='';this.render();
+  this.clearAdjustments();this.inspection=null;this.layoutPreview='auto';this.layoutHistory={};this.resetLayoutConfirm=false;this.panelUndo=null;this.editing=true;this.configStatus='';this.render();
  }
  async openConfig(kind,zone){
   if(this.pending||this.configBusy||this.configDialog||!this.canEdit())return;
@@ -862,14 +863,18 @@ class NexusDashboard extends HTMLElement{
    case 'climate':case 'energy':return this.devicePanel()+this.liveReadings(this.s.page);
    case 'security':case 'systems':return this.liveReadings(this.s.page);
    case 'assistant':return this.panel(this.head('NEXUS assistant','NOT CONFIGURED')+'<p class="notice">No Home Assistant conversation integration has been connected to NEXUS yet. No simulated commands are available on the installed dashboard.</p>');
-   default:{const d=this.mobileOrder??this.defaultPreferences(),vars=mobilePanels.flatMap(([id])=>['--mobile-'+id+':'+this.mobileOrderIndex('panels',id),'--desktop-'+id+':'+this.mobileOrderIndex('desktopPanels',id)]).concat(Object.entries(this.bridgeGeometry(d)).map(([k,v])=>k+':'+v)).join(';');return '<div class="bridge-panels" data-grid-columns="'+this.bridgeColumns(d)+'" style="'+vars+'"><div class="grid live-map-grid">'+(this.panelVisible('map')?this.bridgePanel('map',this.model()):'')+(this.panelVisible('lighting')?this.bridgePanel('lighting',this.liveLighting()):'')+'</div>'+(this.panelVisible('devices')?this.bridgePanel('devices',this.devicePanel()):'')+(this.panelVisible('monitor')?this.bridgePanel('monitor',this.liveSection()):'')+(!mobilePanels.some(([id])=>this.panelVisible(id))?this.panel('<p class="notice">All Bridge panels are hidden. Restore panels in Settings.</p>'):'')+'</div>'}
+   default:{const d=this.mobileOrder??this.defaultPreferences(),vars=mobilePanels.flatMap(([id])=>['--mobile-'+id+':'+this.mobileOrderIndex('panels',id),'--desktop-'+id+':'+this.mobileOrderIndex('desktopPanels',id)]).concat(Object.entries(this.bridgeGeometry(d)).map(([k,v])=>k+':'+v)).join(';');return '<div class="bridge-panels" data-layout-profile="'+this.layoutProfile()+'" data-grid-columns="'+this.bridgeColumns(d)+'" style="'+vars+'"><div class="grid live-map-grid">'+(this.panelVisible('map')?this.bridgePanel('map',this.model()):'')+(this.panelVisible('lighting')?this.bridgePanel('lighting',this.liveLighting()):'')+'</div>'+(this.panelVisible('devices')?this.bridgePanel('devices',this.devicePanel()):'')+(this.panelVisible('monitor')?this.bridgePanel('monitor',this.liveSection()):'')+(!mobilePanels.some(([id])=>this.panelVisible(id))?this.panel('<p class="notice">All Bridge panels are hidden. Restore panels in Settings.</p>'):'')+'</div>'}
   }
  }
  // Bridge layout gestures are browser-local and never issue Home Assistant service or config writes.
- bridgeLayoutKind(){return this.clientWidth>850?'desktopPanels':'panels'}
+ layoutProfile(){if(this.mobileArrange&&this.settingsProfile)return this.settingsProfile;const width=this.clientWidth;return this.editing&&Object.hasOwn(layoutProfileNames,this.layoutPreview)?this.layoutPreview:width>0&&width<=650?'phone':width>0&&width<1100?'tablet':'desktop'}
+ layoutWidth(){const w=this.clientWidth||1440;return this.editing&&this.layoutPreview==='phone'?Math.min(w,390):this.editing&&this.layoutPreview==='tablet'?Math.min(w,820):w}
+ bridgeLayoutKind(){return this.layoutProfile()==='phone'?'panels':'desktopPanels'}
  bridgeColumns(d=this.mobileOrder??this.defaultPreferences()){
-  const width=this.clientWidth;return width<=850?1:Math.min(d.desktopColumns,width>=1380?4:width>=1100?3:2);
+  const profile=this.layoutProfile(),width=this.layoutWidth();return profile==='phone'||width<=650?1:profile==='tablet'?Math.min(2,d.desktopColumns):Math.min(d.desktopColumns,width>=1380?4:width>=1100?3:2);
  }
+ profileColumns(){return this.layoutProfile()==='tablet'?[1,2]:this.layoutProfile()==='desktop'?[2,3,4]:[1]}
+ profileLabel(){return layoutProfileNames[this.layoutProfile()]}
  bridgeSpan(d,id,cols=this.bridgeColumns(d)){return Math.max(1,Math.min(cols,Math.round(d.spanFractions[id]*cols)))}
  bridgeMapHeight(d){return d.heights.map||({compact:200,standard:252,large:420}[d.mapHeight])}
  bridgeGeometry(d){
@@ -884,13 +889,13 @@ class NexusDashboard extends HTMLElement{
   this.draw();
  }
  onBridgeResize(){
-  const key=this.bridgeLayoutKind()+':'+this.bridgeColumns();
-  if(this._connected&&this.isLive&&this.s.page==='overview'&&this.bridgeViewportKey!==key&&!this.configDialog&&!this.mobileArrange&&!this.inspection){this.render();return}
+  const key=this.layoutProfile()+':'+this.bridgeColumns();
+  if(this._connected&&this.isLive&&this.bridgeViewportKey!==key&&!this.configDialog&&!this.mobileArrange&&!this.inspection){this.render();return}
   this.draw();
  }
  bridgeSizeLabel(d,id){const n=this.bridgeSpan(d,id),c=this.bridgeColumns(d);return n===c?'Full width':n+' / '+c+' columns'}
  setBridgeColumns(d,cols){
-  if(![2,3,4].includes(cols)||cols===d.desktopColumns)return false;
+  if(![1,2,3,4].includes(cols)||cols===d.desktopColumns)return false;
   for(const [id] of mobilePanels){d.spans[id]=Math.max(1,Math.min(cols,Math.round(d.spanFractions[id]*cols)));d.widths[id]=d.spans[id]===cols?'full':'half'}d.desktopColumns=cols;return true;
  }
  setBridgeSpan(d,id,span,cols=this.bridgeColumns(d)){
@@ -907,7 +912,7 @@ class NexusDashboard extends HTMLElement{
   if(!this.canArrangeBridge()||this.bridgeLayoutKind()!=='desktopPanels')return false;
   const old=this.normalizePreferences(this.mobileOrder),next=this.normalizePreferences(d);
   if(JSON.stringify(old)===JSON.stringify(next))return false;
-  this.panelUndo={prefs:old};this.savePreferences(next);this.render();
+  this.savePreferences(next,true);this.render();
   if(focusId)this.q('[data-act="panel-resize"][data-value="'+focusId+'"]')?.focus({preventScroll:true});return true;
  }
  canArrangeBridge(){return !!(this._connected&&this.isLive&&this.editing&&this.canEdit()&&this.s.page==='overview'&&!this.pending&&!this.configBusy&&!this.configDialog&&!this.mobileArrange&&!this.inspection)}
@@ -926,7 +931,7 @@ class NexusDashboard extends HTMLElement{
   const list=old.filter(v=>v!==id),at=list.indexOf(target)+(side==='after'?1:0);list.splice(at,0,id);
   if(list.every((v,i)=>v===old[i]))return false;
   const origins=this.bridgePanelOrigins();
-  this.panelUndo={kind,order:old};d[kind]=list;this.savePreferences(d);this.render();this.animateBridgePanels(origins);this.q('[data-act="panel-handle"][data-value="'+id+'"]')?.focus({preventScroll:true});return true;
+  d[kind]=list;this.savePreferences(d,true);this.render();this.animateBridgePanels(origins);this.q('[data-act="panel-handle"][data-value="'+id+'"]')?.focus({preventScroll:true});return true;
  }
  bridgePanelOrigins(){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return new Map();
@@ -956,13 +961,26 @@ class NexusDashboard extends HTMLElement{
   d.ghostX+=dx;d.ghostY+=dy;d.ghost.style.transform='translate3d('+d.ghostX+'px,'+d.ghostY+'px,0)';
  }
  stepBridgePanel(id,direction){
+  this.activateLayoutProfile();
   if(!this.canArrangeBridge()||![-1,1].includes(direction))return false;
   const kind=this.bridgeLayoutKind(),order=(this.mobileOrder??this.defaultPreferences())[kind],at=order.indexOf(id),target=order[at+direction];
   return at>=0&&target?this.commitBridgeOrder(id,target,direction<0?'before':'after',kind):false;
  }
- undoBridgeMove(){
-  if(!this.canArrangeBridge()||!this.panelUndo)return;
-  const undo=this.panelUndo,d=undo.prefs??this.normalizePreferences(this.mobileOrder);if(!undo.prefs)d[undo.kind]=undo.order;this.panelUndo=null;const origins=this.bridgePanelOrigins();this.savePreferences(d);this.render();this.animateBridgePanels(origins);
+ historyFor(profile=this.layoutProfile()){return this.layoutHistory[profile]??(this.layoutHistory[profile]={undo:[],redo:[]})}
+ undoBridgeMove(redo=false){
+  if(!this.canArrangeBridge())return;
+  const h=this.historyFor(),from=redo?h.redo:h.undo,to=redo?h.undo:h.redo;if(!from.length)return;
+  const origins=this.bridgePanelOrigins();to.push(this.normalizePreferences(this.mobileOrder));this.savePreferences(from.pop(),false);this.render();this.animateBridgePanels(origins);
+ }
+ switchLayoutPreview(value){
+  if(!this.canArrangeBridge()||!['auto',...Object.keys(layoutProfileNames)].includes(value))return;
+  this.cancelPanelDrag();this.layoutPreview=value;this.resetLayoutConfirm=false;this.render();
+  this.q('[data-act="panel-preview"][data-value="'+value+'"]')?.focus({preventScroll:true});
+ }
+ resetBridgeLayout(confirm=false){
+  if(!this.canArrangeBridge())return;
+  if(!confirm){this.resetLayoutConfirm=true;this.render();return}
+  if(!this.resetLayoutConfirm)return;this.resetLayoutConfirm=false;this.savePreferences(this.profileDefaults(this.layoutProfile()),true);this.render();
  }
  panelPointerDown(e){
   const handle=e.target.closest?.('.bridge-drag-handle,.bridge-resize-handle'),resize=handle?.classList.contains('bridge-resize-handle');
@@ -1054,13 +1072,13 @@ class NexusDashboard extends HTMLElement{
   if(direction){e.preventDefault();this.stepBridgePanel(handle.dataset.value,direction)}
  }
  mobileOrderKey(){return 'nexus-mobile-order:'+this.pagePath()}
- defaultPreferences(){return {tabs:nav.map(n=>n[0]),panels:mobilePanels.map(n=>n[0]),desktopPanels:['map','lighting','devices','monitor'],position:'auto',hiddenTabs:[],hiddenPanels:[],widths:{map:'half',lighting:'half',devices:'full',monitor:'full'},desktopColumns:2,spans:{map:1,lighting:1,devices:2,monitor:2},spanFractions:{map:.5,lighting:.5,devices:1,monitor:1},heights:{map:0,lighting:0,devices:0,monitor:0},mapHeight:'standard',navDensity:'labels',sticky:false}}
+ defaultPreferences(){return {tabs:nav.map(n=>n[0]),panels:mobilePanels.map(n=>n[0]),desktopPanels:['map','lighting','devices','monitor'],position:'auto',hiddenTabs:[],hiddenPanels:[],widths:{map:'half',lighting:'half',devices:'full',monitor:'full'},desktopColumns:2,spans:{map:1,lighting:1,devices:2,monitor:2},spanFractions:{map:.5,lighting:.5,devices:1,monitor:1},heights:{map:0,lighting:0,devices:0,monitor:0},mapHeight:'standard',navDensity:'labels',controlDensity:'standard',mapMode:'3d',mapLevel:'auto',mapStack:false,sticky:false}}
  normalizePreferences(stored){
   const d=this.defaultPreferences();for(const k of ['tabs','panels','desktopPanels'])if(Array.isArray(stored?.[k]))d[k]=[...new Set([...stored[k].filter(v=>d[k].includes(v)),...d[k]])];
   if(navPositions.includes(stored?.position))d.position=stored.position;
   if(Array.isArray(stored?.hiddenTabs))d.hiddenTabs=[...new Set(stored.hiddenTabs.filter(v=>v!=='overview'&&d.tabs.includes(v)))];
   if(Array.isArray(stored?.hiddenPanels))d.hiddenPanels=[...new Set(stored.hiddenPanels.filter(v=>d.panels.includes(v)))];
-  if([2,3,4].includes(stored?.desktopColumns))d.desktopColumns=stored.desktopColumns;
+  if([1,2,3,4].includes(stored?.desktopColumns))d.desktopColumns=stored.desktopColumns;
   for(const id of d.panels){
    if(['half','full'].includes(stored?.widths?.[id]))d.widths[id]=stored.widths[id];
    const span=stored?.spans?.[id];d.spans[id]=Number.isInteger(span)&&span>=1&&span<=d.desktopColumns?span:d.widths[id]==='full'?d.desktopColumns:Math.ceil(d.desktopColumns/2);
@@ -1070,25 +1088,72 @@ class NexusDashboard extends HTMLElement{
   }
   if(['compact','standard','large'].includes(stored?.mapHeight))d.mapHeight=stored.mapHeight;
   if(['labels','icons'].includes(stored?.navDensity))d.navDensity=stored.navDensity;
+  if(['standard','compact'].includes(stored?.controlDensity))d.controlDensity=stored.controlDensity;
+  if(['2d','3d'].includes(stored?.mapMode))d.mapMode=stored.mapMode;
+  if(typeof stored?.mapLevel==='string'&&stored.mapLevel.length<=128)d.mapLevel=stored.mapLevel;
+  d.mapStack=stored?.mapStack===true;
   d.sticky=stored?.sticky===true;return d;
  }
- loadMobileOrder(){let stored;try{stored=JSON.parse(localStorage.getItem(this.mobileOrderKey())??'null')}catch{}this.mobileOrder=this.normalizePreferences(stored)}
+ profileDefaults(profile){
+  const d=this.defaultPreferences();
+  if(profile==='tablet'){d.desktopColumns=2;d.spanFractions.map=1;d.spans.map=2;d.widths.map='full'}
+  if(profile==='phone'){d.desktopColumns=1;for(const id of d.panels){d.spans[id]=1;d.spanFractions[id]=1;d.widths[id]='full'}}
+  return this.normalizePreferences(d);
+ }
+ migrateLayoutProfiles(stored){
+  const profiles={};for(const profile of Object.keys(layoutProfileNames)){
+   const input=stored?.profiles?.[profile];let d=input?this.normalizePreferences(input):stored&&!stored.profiles?this.normalizePreferences(stored):this.profileDefaults(profile);
+   if(profile==='tablet'&&d.desktopColumns>2)this.setBridgeColumns(d,2);
+   if(profile==='phone'&&d.desktopColumns!==1)this.setBridgeColumns(d,1);
+   if(profile==='desktop'&&d.desktopColumns<2)this.setBridgeColumns(d,2);
+   profiles[profile]=d;
+  }return profiles;
+ }
+ applyProfileMap(d){
+  this.mapMode=d.mapMode;this.mapStack=d.mapStack;
+  this.mapLevel=d.mapLevel==='auto'?(this.layoutProfile()==='phone'?this.config.layout.levels[0].id:'all'):d.mapLevel==='all'||this.config.layout.levels.some(l=>l.id===d.mapLevel)?d.mapLevel:'all';
+ }
+ activateLayoutProfile(){
+  const profile=this.layoutProfile();if(!this.layoutProfiles)this.layoutProfiles=this.migrateLayoutProfiles(null);
+  if(this.activeLayoutProfile===profile)return;
+  if(this.activeLayoutProfile&&this.mobileOrder)this.layoutProfiles[this.activeLayoutProfile]=this.normalizePreferences(this.mobileOrder);
+  this.activeLayoutProfile=profile;this.resetLayoutConfirm=false;const d=this.normalizePreferences(this.layoutProfiles[profile]);
+  // Preserve legacy aliases for existing callers; profiles are independently stored.
+  if(profile!=='phone')d.panels=[...this.layoutProfiles.phone.panels];else d.desktopPanels=[...this.layoutProfiles.desktop.desktopPanels];
+  this.mobileOrder=d;this.applyProfileMap(d);if(!this.tabVisible(this.s.page))this.s.page='overview';
+ }
+ loadMobileOrder(){
+  let stored;try{stored=JSON.parse(localStorage.getItem(this.mobileOrderKey())??'null')}catch{}
+  if(stored||!this.layoutProfiles)this.layoutProfiles=this.migrateLayoutProfiles(stored);
+  this.activeLayoutProfile=null;this.activateLayoutProfile();
+ }
+ persistMapView(){
+  if(!this.isLive)return;
+  this.savePreferences({...this.mobileOrder,mapMode:this.mapMode,mapLevel:this.mapLevel,mapStack:this.mapStack},this.editing);
+ }
  mobileOrderIndex(kind,id){return this.mobileOrder?.[kind]?.indexOf(id)??0}
  panelVisible(id){return this.editing||!this.mobileOrder?.hiddenPanels?.includes(id)}
  tabVisible(id){return !this.mobileOrder?.hiddenTabs?.includes(id)}
  openMobileArrange(){
   if(this.pending||this.configDialog||this.inspection||this.mobileArrange)return;
-  this.clearAdjustments();this.panelUndo=null;this.mobileArrange=this.normalizePreferences(this.mobileOrder);this.render();
+  this.clearAdjustments();this.mobileArrange=this.normalizePreferences(this.mobileOrder);this.settingsProfile=this.layoutProfile();this.render();
  }
  mobileArrangeMarkup(){
   const d=this.mobileArrange;if(!d)return '';
+  const profile=this.settingsProfile??this.layoutProfile(),name=layoutProfileNames[profile],phone=profile==='phone',columns=profile==='tablet'?[1,2]:[2,3,4];
   const rows=(kind,items,visibility=false)=>d[kind].map((id,i)=>{const label=items.find(v=>v[0]===id)?.at(-1)??id,hidden=kind==='tabs'?d.hiddenTabs:d.hiddenPanels;
     return '<div class="mobile-order-row settings-order-row"><span>'+esc(label)+'</span>'+(visibility?this.btn('mobile-visibility',hidden.includes(id)?'Hidden':'Visible','data-kind="'+kind+'" data-value="'+id+'" aria-label="'+(hidden.includes(id)?'Show ':'Hide ')+esc(label)+'" aria-pressed="'+!hidden.includes(id)+'" '+(id==='overview'?'disabled':'')):'')+this.btn('mobile-order','↑','aria-label="Move '+esc(label)+' up" data-kind="'+kind+'" data-value="'+id+'" data-direction="-1" '+(!i?'disabled':''))+this.btn('mobile-order','↓','aria-label="Move '+esc(label)+' down" data-kind="'+kind+'" data-value="'+id+'" data-direction="1" '+(i===d[kind].length-1?'disabled':''))+'</div>';
   }).join('');
-  const desktop=d.desktopPanels.map((id,i)=>{const name=mobilePanels.find(v=>v[0]===id)[1];return '<div class="desktop-panel-row"><span>'+esc(name)+'</span>'+this.btn('mobile-visibility',d.hiddenPanels.includes(id)?'Hidden':'Visible','data-kind="panels" data-value="'+id+'" aria-label="'+(d.hiddenPanels.includes(id)?'Show ':'Hide ')+esc(name)+' on desktop" aria-pressed="'+!d.hiddenPanels.includes(id)+'"')+'<div class="controlrow">'+['half','full'].map(w=>this.btn('mobile-width',w==='half'?'½ width':'Full width','data-kind="'+id+'" data-value="'+w+'" aria-label="'+esc(name+' '+w+' width')+'" aria-pressed="'+(d.widths[id]===w)+'"')).join('')+'</div><div class="controlrow">'+this.btn('mobile-order','↑','aria-label="Move '+esc(name)+' up on desktop" data-kind="desktopPanels" data-value="'+id+'" data-direction="-1" '+(!i?'disabled':''))+this.btn('mobile-order','↓','aria-label="Move '+esc(name)+' down on desktop" data-kind="desktopPanels" data-value="'+id+'" data-direction="1" '+(i===d.desktopPanels.length-1?'disabled':''))+'</div></div>'}).join('');
-  return '<dialog class="config-dialog mobile-arrange-dialog settings-dialog" aria-labelledby="mobile-arrange-title"><div class="dialog-head"><h2 id="mobile-arrange-title">Dashboard settings</h2>'+this.btn('mobile-cancel','Close')+'</div><div class="dialog-body"><p class="notice">Layout preferences are saved in this browser. Device names and icons are shared with dashboard users.</p><details class="settings-section" open><summary>Shared dashboard configuration</summary>'+(this.canEdit()?'<p class="caption">Opening shared settings saves this browser’s layout preferences first.</p>'+this.btn('mobile-shared','Device names & icons','data-value="appearance"')+this.btn('mobile-shared','Power protection','data-value="power"')+this.btn('mobile-shared','Floor plan editor','data-value="layout"'):'<p class="caption">Shared settings require an administrator on a dedicated dashboard.</p>')+'</details><details class="settings-section" open><summary>Navigation</summary><h3>Bar position</h3><div class="nav-position-picker">'+navPositions.map(p=>this.btn('mobile-position',p==='auto'?'Automatic':p[0].toUpperCase()+p.slice(1),'data-value="'+p+'" aria-pressed="'+(d.position===p)+'"')).join('')+'</div><h3>Compact navigation</h3><div class="controlrow">'+['labels','icons'].map(v=>this.btn('mobile-density',v==='labels'?'Icons and labels':'Icons only','data-value="'+v+'" aria-pressed="'+(d.navDensity===v)+'"')).join('')+'</div><label class="sensor-visibility-row"><input type="checkbox" data-sticky-nav '+(d.sticky?'checked':'')+'> Keep navigation within reach on phones</label><h3>Navigation tabs</h3>'+rows('tabs',nav,true)+'<p class="caption">Bridge stays available. Hidden tabs do not change permissions.</p></details><details class="settings-section" open><summary>Bridge panels · mobile</summary>'+rows('panels',mobilePanels,true)+'<p class="caption">Visibility applies on all screen sizes. Edit mode reveals hidden panels.</p></details><details class="settings-section" open><summary>Bridge panels · desktop</summary><p class="caption">Show or hide panels, reorder, and choose half or full width. Visibility is shared across desktop and mobile in this browser; sizing and order are desktop-only.</p><h3>Desktop columns</h3><div class="controlrow">'+[2,3,4].map(n=>this.btn('mobile-columns',n+' columns','data-value="'+n+'" aria-pressed="'+(d.desktopColumns===n)+'"')).join('')+'</div>'+desktop+'<h3>Floor plan height</h3><div class="controlrow">'+['compact','standard','large'].map(v=>this.btn('mobile-height',v[0].toUpperCase()+v.slice(1),'data-value="'+v+'" aria-pressed="'+(d.mapHeight===v)+'"')).join('')+'</div></details></div><div class="dialog-actions">'+this.btn('mobile-reset','Reset layout','aria-label="Reset order and preferences"')+this.btn('mobile-save','Save settings','aria-label="Save order and settings"')+'</div></dialog>';
+  const desktop=d.desktopPanels.map((id,i)=>{const name=mobilePanels.find(v=>v[0]===id)[1];return '<div class="desktop-panel-row"><span>'+esc(name)+'</span>'+this.btn('mobile-visibility',d.hiddenPanels.includes(id)?'Hidden':'Visible','data-kind="panels" data-value="'+id+'" aria-label="'+(d.hiddenPanels.includes(id)?'Show ':'Hide ')+esc(name)+' on '+profile+'" aria-pressed="'+!d.hiddenPanels.includes(id)+'"')+'<div class="controlrow">'+['half','full'].map(w=>this.btn('mobile-width',w==='half'?'½ width':'Full width','data-kind="'+id+'" data-value="'+w+'" aria-label="'+esc(name+' '+w+' width')+'" aria-pressed="'+(d.widths[id]===w)+'"')).join('')+'</div><div class="controlrow">'+this.btn('mobile-order','↑','aria-label="Move '+esc(name)+' up on '+profile+'" data-kind="desktopPanels" data-value="'+id+'" data-direction="-1" '+(!i?'disabled':''))+this.btn('mobile-order','↓','aria-label="Move '+esc(name)+' down on '+profile+'" data-kind="desktopPanels" data-value="'+id+'" data-direction="1" '+(i===d.desktopPanels.length-1?'disabled':''))+'</div></div>'}).join('');
+  return '<dialog class="config-dialog mobile-arrange-dialog settings-dialog" aria-labelledby="mobile-arrange-title"><div class="dialog-head"><h2 id="mobile-arrange-title">Dashboard settings</h2>'+this.btn('mobile-cancel','Close')+'</div><div class="dialog-body"><p class="notice">Editing the '+name+' layout. Preferences are saved in this browser. Device names and icons are shared with dashboard users.</p><details class="settings-section" open><summary>Shared dashboard configuration</summary>'+(this.canEdit()?'<p class="caption">Opening shared settings saves this browser’s layout preferences first.</p>'+this.btn('mobile-shared','Device names & icons','data-value="appearance"')+this.btn('mobile-shared','Power protection','data-value="power"')+this.btn('mobile-shared','Floor plan editor','data-value="layout"'):'<p class="caption">Shared settings require an administrator on a dedicated dashboard.</p>')+'</details><details class="settings-section" open><summary>Navigation</summary><h3>Bar position</h3><div class="nav-position-picker">'+navPositions.map(p=>this.btn('mobile-position',p==='auto'?'Automatic':p[0].toUpperCase()+p.slice(1),'data-value="'+p+'" aria-pressed="'+(d.position===p)+'"')).join('')+'</div><h3>Compact navigation</h3><div class="controlrow">'+['labels','icons'].map(v=>this.btn('mobile-density',v==='labels'?'Icons and labels':'Icons only','data-value="'+v+'" aria-pressed="'+(d.navDensity===v)+'"')).join('')+'</div><label class="sensor-visibility-row"><input type="checkbox" data-sticky-nav '+(d.sticky?'checked':'')+'> Keep navigation within reach on phones</label><h3>Navigation tabs</h3>'+rows('tabs',nav,true)+'<p class="caption">Bridge stays available. Hidden tabs do not change permissions.</p></details><details class="settings-section" open><summary>Bridge panels · '+name+'</summary><p class="caption">Visibility and sizing apply only to this layout. Edit mode reveals hidden panels.</p>'+(phone?rows('panels',mobilePanels,true):'<h3>Grid columns</h3><div class="controlrow">'+columns.map(n=>this.btn('mobile-columns',n+' columns','data-value="'+n+'" aria-pressed="'+(d.desktopColumns===n)+'"')).join('')+'</div>'+desktop)+'<h3>Control spacing</h3><div class="controlrow">'+['standard','compact'].map(v=>this.btn('mobile-controls',v==='standard'?'Standard':'Compact','data-value="'+v+'" aria-pressed="'+(d.controlDensity===v)+'"')).join('')+'</div><h3>Floor plan height</h3><div class="controlrow">'+['compact','standard','large'].map(v=>this.btn('mobile-height',v[0].toUpperCase()+v.slice(1),'data-value="'+v+'" aria-pressed="'+(d.mapHeight===v)+'"')).join('')+'</div><h3>Floor plan view</h3><div class="controlrow">'+['2d','3d'].map(v=>this.btn('mobile-map-mode',v.toUpperCase(),'data-value="'+v+'" aria-pressed="'+(d.mapMode===v)+'"')).join('')+'</div><label class="config-label">Floor or building<select data-profile-map-level><option value="auto" '+(d.mapLevel==='auto'?'selected':'')+'>Automatic</option><option value="all" '+(d.mapLevel==='all'?'selected':'')+'>All levels</option>'+this.config.layout.levels.map(l=>'<option value="'+esc(l.id)+'" '+(d.mapLevel===l.id?'selected':'')+'>'+esc(l.name)+'</option>').join('')+'</select></label><h3>Panel minimum height</h3>'+mobilePanels.filter(([id])=>id!=='map').map(([id,label])=>'<label class="config-label">'+esc(label)+'<select data-profile-panel-height="'+id+'"><option value="0" '+(!d.heights[id]?'selected':'')+'>Automatic</option>'+[240,320,480,640,800,1200,1600,...(d.heights[id]?[d.heights[id]]:[])].filter((n,i,a)=>a.indexOf(n)===i).sort((a,b)=>a-b).map(n=>'<option value="'+n+'" '+(d.heights[id]===n?'selected':'')+'>'+n+' px</option>').join('')+'</select></label>').join('')+'</details></div><div class="dialog-actions">'+this.btn('mobile-reset','Reset layout','aria-label="Reset order and preferences"')+this.btn('mobile-save','Save settings','aria-label="Save order and settings"')+'</div></dialog>';
  }
- savePreferences(d){this.mobileOrder=this.normalizePreferences(d);try{localStorage.setItem(this.mobileOrderKey(),JSON.stringify(this.mobileOrder));this.preferenceNotice=''}catch{this.preferenceNotice='Layout saved for this session only; browser storage is unavailable.'}if(!this.tabVisible(this.s.page))this.s.page='overview';this.mobileArrange=null}
+ savePreferences(d,record=false){
+  if(!this.mobileArrange)this.activateLayoutProfile();const profile=this.activeLayoutProfile,old=this.normalizePreferences(this.mobileOrder),next=this.normalizePreferences(d);
+  if(record&&JSON.stringify(old)!==JSON.stringify(next)){const h=this.historyFor(profile);h.undo.push(old);if(h.undo.length>20)h.undo.shift();h.redo=[]}
+  this.mobileOrder=next;this.layoutProfiles[profile]=this.normalizePreferences(next);
+  try{localStorage.setItem(this.mobileOrderKey(),JSON.stringify({version:2,...this.layoutProfiles.desktop,panels:this.layoutProfiles.phone.panels,profiles:this.layoutProfiles}));this.preferenceNotice=''}catch{this.preferenceNotice='Layout saved for this session only; browser storage is unavailable.'}
+  this.applyProfileMap(next);if(!this.tabVisible(this.s.page))this.s.page='overview';this.mobileArrange=null;
+ }
  mobileArrangeAction(a,b){
   const d=this.mobileArrange;if(a==='mobile-arrange')return this.openMobileArrange();if(!d)return;const v=b.dataset.value,k=b.dataset.kind;
   if(a==='mobile-order'){const i=Array.isArray(d[k])?d[k].indexOf(v):-1,j=i+Number(b.dataset.direction);if(['panels','tabs','desktopPanels'].includes(k)&&Number.isInteger(i)&&Number.isInteger(j)&&i>=0&&j>=0&&i<d[k].length&&j<d[k].length)[d[k][i],d[k][j]]=[d[k][j],d[k][i]]}
@@ -1096,11 +1161,13 @@ class NexusDashboard extends HTMLElement{
   else if(a==='mobile-density'&&['labels','icons'].includes(v))d.navDensity=v;
   else if(a==='mobile-height'&&['compact','standard','large'].includes(v)){d.mapHeight=v;d.heights.map=0;}
   else if(a==='mobile-width'&&d.panels.includes(k)&&['half','full'].includes(v)){d.widths[k]=v;d.spanFractions[k]=v==='full'?1:.5;d.spans[k]=v==='full'?d.desktopColumns:Math.ceil(d.desktopColumns/2)}
-  else if(a==='mobile-columns')this.setBridgeColumns(d,Number(v));
+  else if(a==='mobile-columns'&&this.profileColumns().includes(Number(v)))this.setBridgeColumns(d,Number(v));
+  else if(a==='mobile-controls'&&['standard','compact'].includes(v))d.controlDensity=v;
+  else if(a==='mobile-map-mode'&&['2d','3d'].includes(v))d.mapMode=v;
   else if(a==='mobile-visibility'&&['tabs','panels'].includes(k)&&d[k].includes(v)&&v!=='overview'){const field=k==='tabs'?'hiddenTabs':'hiddenPanels';d[field]=d[field].includes(v)?d[field].filter(id=>id!==v):[...d[field],v]}
-  else if(a==='mobile-reset')this.mobileArrange=this.defaultPreferences();
-  else if(a==='mobile-save')this.savePreferences(d);
-  else if(a==='mobile-shared'&&['appearance','power','layout'].includes(v)&&this.canEdit()){this.savePreferences(d);return this.openConfig(v,'')}
+  else if(a==='mobile-reset')this.mobileArrange=this.profileDefaults(this.settingsProfile??this.layoutProfile());
+  else if(a==='mobile-save')this.savePreferences(d,this.editing);
+  else if(a==='mobile-shared'&&['appearance','power','layout'].includes(v)&&this.canEdit()){this.savePreferences(d,this.editing);return this.openConfig(v,'')}
   else if(a==='mobile-cancel')this.mobileArrange=null;
   const top=this.q('.mobile-arrange-dialog')?.scrollTop??0,open=this.all('.settings-section').map(el=>el.open);this.render();const dialog=this.q('.mobile-arrange-dialog');if(dialog){this.all('.settings-section').forEach((el,i)=>{if(open[i]!==undefined)el.open=open[i]});dialog.scrollTop=top;}
  }
@@ -1111,7 +1178,7 @@ class NexusDashboard extends HTMLElement{
  }
  render(){
  if(!this._connected)return;
- this.cancelPanelDrag();this.bridgeViewportKey=this.bridgeLayoutKind()+':'+this.bridgeColumns();
+ this.cancelPanelDrag();if(!this.mobileArrange)this.activateLayoutProfile();this.bridgeViewportKey=this.layoutProfile()+':'+this.bridgeColumns();
  const s=this.s,m=C.metrics(s);let content='';
  if(this.isLive)content=this.livePage();
  else if(s.page==='overview')content='<div class="kpis">'+this.kpi('Internal climate','21.4','°C','Target '+s.target.toFixed(1)+'°C','climate')+this.kpi('Outside','6','°C','Partly cloudy','habitat')+this.kpi('Power draw',m.load,' W','Demo household','energy')+this.kpi('Lights',m.active,' / '+this.zones().length,'Lighting zones','lighting')+'</div><div class="grid"><div class="desktop-only">'+this.model()+'</div><div class="mobile-only">'+this.panel(this.head('Room controls','DEMO')+this.rooms()+this.scenes())+'</div><div class="desktop-only">'+this.light()+'</div></div><div class="triples desktop-only">'+this.energy()+this.security()+this.systems()+'</div><div class="desktop-only">'+this.assistant()+'</div><div class="mobile-only"><div class="panel">'+this.head('NEXUS assistant','DEMO')+this.btn('page','Open command centre','data-value="assistant" style="width:100%"')+'</div></div>';
@@ -1123,20 +1190,21 @@ class NexusDashboard extends HTMLElement{
  else if(s.page==='systems')content=this.systems();
  else if(s.page==='assistant')content=this.assistant();
  if(!this.isLive)content+=this.devicePanel();this.deviceMarkupLast=this.deviceControls();
- this.shadowRoot.innerHTML='<style>'+NEXUS_STYLE+'</style><div class="app" data-nav-sticky="'+(this.mobileOrder?.sticky===true)+'"><header class="header"><div class="brand"><div class="logo"><b>✧</b></div><div><div class="wordmark">NEXUS</div><div class="caps">Orbital home systems</div></div></div><div><div id="clock" class="clock"></div><div class="status '+(this.isLive?(this.ready()?'ha-online':'live-mode'):'')+'">'+(this.editing?'Edit mode':this.isLive?(this.ready()?'Home Assistant connected':'Home Assistant offline'):'Demo mode')+'</div></div></header><div class="frame '+(this.isLive?'live-frame':'')+'" data-nav-position="'+esc(this.mobileOrder?.position??'auto')+'" data-nav-density="'+esc(this.mobileOrder?.navDensity??'labels')+'"><nav class="nav" aria-label="Dashboard">'+nav.filter(([n])=>this.tabVisible(n)).map(([n,i,l])=>'<button aria-label="'+esc(l)+'" title="'+esc(l)+'" data-act="page" data-value="'+n+'" '+(n===s.page?'aria-current="page"':'')+' style="--mobile-order:'+this.mobileOrderIndex('tabs',n)+'"><span class="symbol" aria-hidden="true">'+i+'</span><span class="nav-label">'+l+'</span></button>').join('')+'</nav><main><div class="top"><div><div class="caps">Residential command centre</div><h1>'+titles[s.page]+'</h1></div><div class="top-tools"><span class="caption">v0.2.0-alpha.24</span>'+this.btn('mobile-arrange','⚙ Settings','aria-label="Settings / Arrange mobile"')+((this.canEdit()||this.editing)?this.btn('edit-mode',this.editing?'Done':'⚙ Edit dashboard','aria-pressed="'+this.editing+'" '+(this.pending||this.configBusy?'disabled':'')):'')+'</div></div>'+this.modePanel()+(this.preferenceNotice?'<p class="notice" role="status">'+esc(this.preferenceNotice)+'</p>':'')+content+(!this.isLive||s.page==='systems'?this.liveSection():'')+'</main></div><footer class="footer"><span>'+(this.isLive?'Home Assistant · reported states · assigned devices only':'All device controls simulated · no service calls')+'</span><span>HA test release</span></footer>'+this.configMarkup()+this.inspectionMarkup()+this.mobileArrangeMarkup()+'</div>';
+ this.shadowRoot.innerHTML='<style>'+NEXUS_STYLE+'</style><div class="app" data-layout-profile="'+this.layoutProfile()+'" data-preview="'+(this.editing?this.layoutPreview:'auto')+'" data-control-density="'+(this.mobileOrder?.controlDensity??'standard')+'" data-nav-sticky="'+(this.mobileOrder?.sticky===true)+'"><header class="header"><div class="brand"><div class="logo"><b>✧</b></div><div><div class="wordmark">NEXUS</div><div class="caps">Orbital home systems</div></div></div><div><div id="clock" class="clock"></div><div class="status '+(this.isLive?(this.ready()?'ha-online':'live-mode'):'')+'">'+(this.editing?'Edit mode':this.isLive?(this.ready()?'Home Assistant connected':'Home Assistant offline'):'Demo mode')+'</div></div></header><div class="frame '+(this.isLive?'live-frame':'')+'" data-nav-position="'+esc(this.mobileOrder?.position??'auto')+'" data-nav-density="'+esc(this.mobileOrder?.navDensity??'labels')+'"><nav class="nav" aria-label="Dashboard">'+nav.filter(([n])=>this.tabVisible(n)).map(([n,i,l])=>'<button aria-label="'+esc(l)+'" title="'+esc(l)+'" data-act="page" data-value="'+n+'" '+(n===s.page?'aria-current="page"':'')+' style="--mobile-order:'+this.mobileOrderIndex('tabs',n)+'"><span class="symbol" aria-hidden="true">'+i+'</span><span class="nav-label">'+l+'</span></button>').join('')+'</nav><main><div class="top"><div><div class="caps">Residential command centre</div><h1>'+titles[s.page]+'</h1></div><div class="top-tools"><span class="caption">v0.2.0-alpha.24</span>'+this.btn('mobile-arrange','⚙ Settings','aria-label="Settings / Arrange mobile"')+((this.canEdit()||this.editing)?this.btn('edit-mode',this.editing?'Done':'⚙ Edit dashboard','aria-pressed="'+this.editing+'" '+(this.pending||this.configBusy?'disabled':'')):'')+'</div></div>'+this.modePanel()+(this.preferenceNotice?'<p class="notice" role="status">'+esc(this.preferenceNotice)+'</p>':'')+content+(!this.isLive||s.page==='systems'?this.liveSection():'')+'</main></div><footer class="footer"><span>'+(this.isLive?'Home Assistant · reported states · assigned devices only':'All device controls simulated · no service calls')+'</span><span>HA test release</span></footer>'+this.configMarkup()+this.inspectionMarkup()+this.mobileArrangeMarkup()+'</div>';
  const dialog=this.q('.config-dialog:not(.inspect-dialog):not(.mobile-arrange-dialog)');if(dialog){dialog.addEventListener('cancel',e=>{e.preventDefault();if(this.configDialog?.confirmDelete)this.confirmRoomDelete(this.configDialog,false);else{const open=this.q('.placement-options:not([hidden])');if(open)this.closePlacement(open.closest('.placement-combo'));else this.closeConfig()}});dialog.showModal?.();this.setupGraph()}const inspection=this.q('.inspect-dialog');if(inspection){inspection.addEventListener('cancel',e=>{e.preventDefault();this.closeInspection()});inspection.showModal?.()}const arrange=this.q('.mobile-arrange-dialog');if(arrange){arrange.addEventListener('cancel',e=>{e.preventDefault();this.mobileArrange=null;this.render()});arrange.showModal?.()}if(this.isLive)this.liveStructureLast=this.liveStructure();this.clock();this.live();this.paintStrip();requestAnimationFrame(()=>this.draw());
  }
  live(){const d=this.q('#live');if(!d)return;d.replaceChildren();for(const id of this.config.read_only_entities??[]){const e=C.readEntity(this._hass,id),row=document.createElement('div'),label=document.createElement('span'),val=document.createElement('b');row.className='row';val.className='liveval';label.textContent=this.deviceName(id);val.textContent=e?e.value+(e.unit?' '+e.unit:''):'Unavailable';row.append(label,val);d.append(row)}}
  clock(){const d=this.q('#clock');if(d)d.textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}
  modePanel(){
-  if(this.editing)return '<div class="mode-banner editing"><span>Edit mode · select a cog to configure. Real device controls are disabled.</span></div>'+(this.canArrangeBridge()?'<div class="bridge-edit-banner"><div><strong>Arrange '+(this.bridgeLayoutKind()==='desktopPanels'?'desktop':'mobile')+' panels</strong><span data-panel-drag-status role="status">Drag a panel handle to move it.</span><span class="caption">Moves and sizes save automatically to this browser.</span></div>'+(this.bridgeLayoutKind()==='desktopPanels'?'<div class="bridge-grid-choices"><span class="caption">Desktop grid'+(this.bridgeColumns()<(this.mobileOrder??this.defaultPreferences()).desktopColumns?' · '+this.bridgeColumns()+' fit this screen':'')+'</span><div class="controlrow">'+[2,3,4].map(n=>this.btn('panel-columns',n+' columns','data-value="'+n+'" aria-pressed="'+((this.mobileOrder??this.defaultPreferences()).desktopColumns===n)+'"')).join('')+'</div></div>':'')+this.btn('panel-undo','Undo last move',this.panelUndo?'':'disabled')+'</div>':this.isLive&&this.s.page!=='overview'?'<div class="bridge-edit-banner"><span>Rearrange panels on the Command Bridge.</span>'+this.btn('page','Open Bridge','data-value="overview"')+'</div>':'')+(this.configStatus?'<p class="config-saved" role="status">'+esc(this.configStatus)+'</p>':'');
+  if(this.editing)return '<div class="mode-banner editing"><span>Edit mode · select a cog to configure. Real device controls are disabled.</span></div>'+(this.canArrangeBridge()?'<div class="bridge-edit-banner"><div><strong>'+this.profileLabel()+' layout</strong><span data-panel-drag-status role="status">Drag a panel handle to move it.</span><span class="caption">Changes save to this browser only.</span></div><div class="layout-preview-tools"><span class="caption">Preview layout</span><div class="controlrow">'+[['auto','Auto'],['desktop','Desktop'],['tablet','Tablet'],['phone','Phone']].map(([v,label])=>this.btn('panel-preview',label,'data-value="'+v+'" aria-pressed="'+(this.layoutPreview===v)+'"')).join('')+'</div></div>'+(this.layoutProfile()!=='phone'?'<div class="bridge-grid-choices"><span class="caption">Grid columns</span><div class="controlrow">'+this.profileColumns().map(n=>this.btn('panel-columns',n+' columns','data-value="'+n+'" aria-pressed="'+((this.mobileOrder??this.defaultPreferences()).desktopColumns===n)+'"')).join('')+'</div></div>':'')+'<div class="layout-history-tools">'+this.btn('panel-undo','Undo last move',this.historyFor().undo.length?'':'disabled')+this.btn('panel-redo','Redo',this.historyFor().redo.length?'':'disabled')+this.btn('panel-reset','Reset '+this.profileLabel().toLowerCase()+' layout')+'</div>'+(this.resetLayoutConfirm?'<div class="layout-reset-confirm" role="alert"><span>Reset this '+this.profileLabel().toLowerCase()+' layout? Room and device configuration will not change.</span>'+this.btn('panel-reset-confirm','Confirm reset')+this.btn('panel-reset-cancel','Cancel reset')+'</div>':'')+'</div>':this.isLive&&this.s.page!=='overview'?'<div class="bridge-edit-banner"><span>Rearrange panels on the Command Bridge.</span>'+this.btn('page','Open Bridge','data-value="overview"')+'</div>':'')+(this.configStatus?'<p class="config-saved" role="status">'+esc(this.configStatus)+'</p>':'');
+
   if(!this.isLive)return '<div class="mode-banner"><span>Standalone simulation · no real device commands.</span></div>';
   if(!this.ready())return '<div class="mode-banner active" role="status"><span>Home Assistant connection unavailable · readings and commands unavailable.</span></div>';
   if(typeof this._hass?.callService!=='function')return '<div class="mode-banner active"><span>Home Assistant connected · device commands unavailable.</span></div>';
   return '';
  }
  blurLive(e){const f=e.target.dataset.liveField;if(f&&this.isLive){queueMicrotask(()=>{if(this.isLive&&!this.pending&&!this.adjustQueue.has(f)){delete this.liveDraft[f];this.patchLive()}})}}
- change(e){if(e.target.hasAttribute?.('data-sticky-nav')){if(this.mobileArrange)this.mobileArrange.sticky=e.target.checked;return}if(e.target.hasAttribute?.('data-appearance-device')){const d=this.configDialog;if(d?.kind==='appearance'&&this.appearanceIds(d.draft).includes(e.target.value)){d.appearanceId=e.target.value;this.render()}return}if(e.target.dataset.deviceSlider){void this.sendDevice(e.target.dataset.deviceSlider+'-set',e.target.value,e.target.closest('[data-inspect-device]')?.dataset.inspectDevice);return}if(this.sensorVisibilityChange(e))return;if(e.target.matches?.('[data-device-room]')){const z=e.target.value;this.selectDevice(z,this.pageDeviceIds(z)[0]);return}if(e.target.matches?.('[data-device-id]')){this.selectDevice(this.deviceZone,e.target.value);return}if(e.target.dataset.deviceOption){void this.sendDevice(e.target.dataset.deviceOption,e.target.value,e.target.closest('[data-inspect-device]')?.dataset.inspectDevice);return}if(e.target.matches?.('[data-device-hvac]')){void this.sendDevice('hvac',e.target.value,e.target.closest('[data-inspect-device]')?.dataset.inspectDevice);return}if(e.target.dataset.graph){void this.graphInput(e);return}if(e.target.matches?.('[data-map-level]')){this.mapLevel=e.target.value;this.render();return}if(this.layoutInput(e)){if((e.target.dataset.layoutKey==='level'&&e.target.dataset.layoutKind==='room')||e.target.dataset.layoutKey==='kind')this.graphRender();return}if(this.configInput(e))return;const f=e.target.dataset.liveField;if(f&&this.isLive&&!this.editing){const value=f==='brightness'?Number(e.target.value):e.target.value;if(f==='color')this.commitColor(value);else this.queueAdjustment(f,value)}}
+ change(e){if(e.target.hasAttribute?.('data-profile-map-level')){if(this.mobileArrange)this.mobileArrange.mapLevel=e.target.value;return}if(e.target.hasAttribute?.('data-profile-panel-height')){if(this.mobileArrange)this.setBridgeHeight(this.mobileArrange,e.target.dataset.profilePanelHeight,Number(e.target.value));return}if(e.target.hasAttribute?.('data-sticky-nav')){if(this.mobileArrange)this.mobileArrange.sticky=e.target.checked;return}if(e.target.hasAttribute?.('data-appearance-device')){const d=this.configDialog;if(d?.kind==='appearance'&&this.appearanceIds(d.draft).includes(e.target.value)){d.appearanceId=e.target.value;this.render()}return}if(e.target.dataset.deviceSlider){void this.sendDevice(e.target.dataset.deviceSlider+'-set',e.target.value,e.target.closest('[data-inspect-device]')?.dataset.inspectDevice);return}if(this.sensorVisibilityChange(e))return;if(e.target.matches?.('[data-device-room]')){const z=e.target.value;this.selectDevice(z,this.pageDeviceIds(z)[0]);return}if(e.target.matches?.('[data-device-id]')){this.selectDevice(this.deviceZone,e.target.value);return}if(e.target.dataset.deviceOption){void this.sendDevice(e.target.dataset.deviceOption,e.target.value,e.target.closest('[data-inspect-device]')?.dataset.inspectDevice);return}if(e.target.matches?.('[data-device-hvac]')){void this.sendDevice('hvac',e.target.value,e.target.closest('[data-inspect-device]')?.dataset.inspectDevice);return}if(e.target.dataset.graph){void this.graphInput(e);return}if(e.target.matches?.('[data-map-level]')){this.mapLevel=e.target.value;this.persistMapView();this.render();return}if(this.layoutInput(e)){if((e.target.dataset.layoutKey==='level'&&e.target.dataset.layoutKind==='room')||e.target.dataset.layoutKey==='kind')this.graphRender();return}if(this.configInput(e))return;const f=e.target.dataset.liveField;if(f&&this.isLive&&!this.editing){const value=f==='brightness'?Number(e.target.value):e.target.value;if(f==='color')this.commitColor(value);else this.queueAdjustment(f,value)}}
  selectMapLight(room,id){
   if(!this.isLive||this.editing||this.configDialog||this.pending||!this._connected||!NexusLive.ids(this.config,room).includes(id))return;
   this.clearAdjustments();if(this.s.page!=='overview'&&this.s.page!=='lighting'||this.s.page==='overview'&&!this.panelVisible('lighting'))this.s.page='lighting';this.liveAll=false;this.liveZone=room;this.liveId=id;this.liveMessage='';this.render();
@@ -1158,8 +1226,13 @@ class NexusDashboard extends HTMLElement{
  if(a==='panel-handle'||a==='panel-resize')return;
  if(a==='panel-step')return this.stepBridgePanel(v,Number(b.dataset.direction));
  if(a==='panel-undo')return this.undoBridgeMove();
+ if(a==='panel-redo')return this.undoBridgeMove(true);
+ if(a==='panel-preview')return this.switchLayoutPreview(v);
+ if(a==='panel-reset')return this.resetBridgeLayout();
+ if(a==='panel-reset-confirm')return this.resetBridgeLayout(true);
+ if(a==='panel-reset-cancel'){this.resetLayoutConfirm=false;this.render();return}
  if(a==='panel-width'){if(this.canArrangeBridge()&&this.bridgeLayoutKind()==='desktopPanels'&&mobilePanels.some(p=>p[0]===v)){const d=this.normalizePreferences(this.mobileOrder),cols=this.bridgeColumns(d),span=this.bridgeSpan(d,v,cols);this.setBridgeSpan(d,v,span===cols?Math.ceil(cols/2):cols,cols);this.commitBridgeGeometry(d,v)}return;}
- if(a==='panel-columns'){if(this.canArrangeBridge()&&this.bridgeLayoutKind()==='desktopPanels'){const d=this.normalizePreferences(this.mobileOrder);if(this.setBridgeColumns(d,Number(v)))this.commitBridgeGeometry(d)}return;}
+ if(a==='panel-columns'){if(this.canArrangeBridge()&&this.bridgeLayoutKind()==='desktopPanels'){const d=this.normalizePreferences(this.mobileOrder);if(this.profileColumns().includes(Number(v))&&this.setBridgeColumns(d,Number(v)))this.commitBridgeGeometry(d)}return;}
  if(a==='config-open')return this.openConfig(b.dataset.kind,v);
  if(a==='config-cancel')return this.closeConfig();
  if(a==='config-save')return this.saveConfigItem();
@@ -1199,6 +1272,7 @@ class NexusDashboard extends HTMLElement{
   if(a==='map-mode'&&['2d','3d'].includes(v))this.mapMode=v;
   if(a==='map-stair'&&this.config.layout.levels.some(l=>l.id===v&&l.kind==='floor'))this.mapLevel=v;
   if(a==='map-stack')this.mapStack=!this.mapStack;
+  if(['map-mode','map-stair','map-stack'].includes(a))this.persistMapView();
   if(a==='rotate')s.angle=(s.angle+1)%4;
   if(a==='walls')s.walls=!s.walls;
   this.render();this.all('button[data-act]').find(x=>x.dataset.act===a&&x.dataset.value===v)?.focus({preventScroll:true});return;

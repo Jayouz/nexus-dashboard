@@ -131,3 +131,40 @@
 .bridge-drag-ghost{position:fixed;left:0;top:0;z-index:1000;pointer-events:none;display:flex;align-items:center;gap:10px;width:220px;max-width:calc(100vw - 12px);min-height:58px;background:linear-gradient(145deg,#193e4a,#10232f);border:1px solid var(--cyan);border-radius:9px;padding:10px 12px;color:var(--white);box-shadow:0 12px 28px #0008,0 0 15px #61e6ef30;will-change:transform;contain:layout paint;user-select:none;-webkit-user-select:none}
 .bridge-drag-ghost strong,.bridge-drag-ghost small{display:block;line-height:1.35}.bridge-drag-ghost small{font-size:11px;color:#b6dce5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bridge-drag-ghost>span:last-child{min-width:0;flex:1}
 .bridge-ghost-grip{font-size:26px;color:var(--cyan)}
+
+/* Versioned layout profiles: preview uses a real width-constrained dashboard,
+   not a scaled screenshot; inner container queries also adapt to the preview. */
+.app{container-type:inline-size}
+.app[data-preview=phone]{max-width:390px;margin-inline:auto}
+.app[data-preview=tablet]{max-width:820px;margin-inline:auto}
+.bridge-panels{display:grid;grid-template-columns:repeat(var(--bridge-columns,1),minmax(0,1fr));align-items:start;gap:12px}
+.bridge-panels>.live-map-grid{display:contents}
+.bridge-panels[data-layout-profile=tablet] .floor-plan-panel,.bridge-panels[data-layout-profile=desktop] .floor-plan-panel{order:var(--desktop-map,0)!important;grid-column:span var(--span-map,1)}
+.bridge-panels[data-layout-profile=tablet] .live-lights,.bridge-panels[data-layout-profile=desktop] .live-lights{order:var(--desktop-lighting,1)!important;grid-column:span var(--span-lighting,1)}
+.bridge-panels[data-layout-profile=tablet]>.device-panel,.bridge-panels[data-layout-profile=desktop]>.device-panel{order:var(--desktop-devices,2)!important;grid-column:span var(--span-devices,2)}
+.bridge-panels[data-layout-profile=tablet]>.entity-monitor,.bridge-panels[data-layout-profile=desktop]>.entity-monitor{order:var(--desktop-monitor,3)!important;grid-column:span var(--span-monitor,2)}
+.bridge-panels[data-layout-profile=phone]{display:flex;flex-direction:column;align-items:stretch}
+.bridge-panels[data-layout-profile=phone] .floor-plan-panel{order:var(--mobile-map,1)!important}
+.bridge-panels[data-layout-profile=phone] .live-lights{order:var(--mobile-lighting,0)!important}
+.bridge-panels[data-layout-profile=phone]>.device-panel{order:var(--mobile-devices,2)!important}
+.bridge-panels[data-layout-profile=phone]>.entity-monitor{order:var(--mobile-monitor,3)!important}
+.bridge-panels .model canvas:not([data-map-stack]){height:var(--desktop-map-height,252px)}
+.bridge-panels .live-lights{min-height:var(--height-lighting,0px)}
+.bridge-panels>.device-panel{min-height:var(--height-devices,0px)}
+.bridge-panels>.entity-monitor{min-height:var(--height-monitor,0px)}
+.bridge-panels[data-layout-profile=tablet] .bridge-resize-handle,.bridge-panels[data-layout-profile=desktop] .bridge-resize-handle{display:flex}
+.bridge-panels[data-layout-profile=tablet] .bridge-width,.bridge-panels[data-layout-profile=desktop] .bridge-width{display:block}
+.bridge-panels[data-layout-profile=phone] .bridge-resize-handle,.bridge-panels[data-layout-profile=phone] .bridge-width{display:none}
+.bridge-panels[data-layout-profile=tablet][data-grid-columns="2"] [data-panel-span="1"] .rooms{grid-template-columns:repeat(2,minmax(0,1fr))}
+.bridge-panels[data-layout-profile=tablet][data-grid-columns="2"] [data-panel-span="1"] .device-room-picker{grid-template-columns:1fr}
+.frame[data-nav-density=icons] .nav-label{display:none}
+.frame[data-nav-density=icons] .nav .symbol{font-size:22px}
+.app[data-control-density=compact] .panel{padding:9px}
+.app[data-control-density=compact] .row{padding-block:6px}
+.app[data-control-density=compact] .controlrow{gap:4px;margin-block:5px}
+.app[data-control-density=compact] .rooms{gap:4px}
+.layout-preview-tools,.layout-history-tools{min-width:0;max-width:100%}
+.layout-preview-tools .controlrow,.layout-history-tools{display:flex;gap:5px;flex-wrap:wrap}
+.layout-preview-tools .action[aria-pressed=true]{border-color:var(--cyan);color:var(--cyan);background:#16434b}
+.layout-reset-confirm{width:100%;display:flex!important;gap:7px;flex-wrap:wrap;align-items:center;border-top:1px solid #477785;padding-top:8px;color:var(--amber)}
+.layout-reset-confirm span{flex:1 1 210px}

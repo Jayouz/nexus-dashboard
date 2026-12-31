@@ -111,7 +111,7 @@ test('direct Bridge panel arrangement preserves the other layout and rejects uns
  card.hass={connected:true,user:{is_admin:true},states:{'light.a':{state:'on'}},callWS(){throw Error('No dashboard write')},callService(){throw Error('No service call')}};
  card.pagePath=()=>'/nexus-test/bridge';
  assert.equal(card.commitBridgeOrder('map','lighting','after'),false);
- card.editing=true;card.render();
+ card.pagePath=()=> '/nexus-test/bridge';card.editing=true;card.render();
  assert.match(root.innerHTML,/data-act="panel-handle"/);assert.match(root.innerHTML,/data-bridge-panel="devices"/);
  const mobile=JSON.stringify(card.mobileOrder.panels),old=JSON.stringify(card.mobileOrder.desktopPanels);
  assert.equal(card.commitBridgeOrder('map','lighting','after','desktopPanels'),true);
@@ -143,5 +143,33 @@ test('desktop geometry migrates half/full widths, validates spans and heights, a
  card.clientWidth=390;assert.equal(card.bridgeColumns(old),1);assert.equal(card.bridgeSpan(old,'map'),1);assert.equal(old.spans.map,3);
  const malformed=card.normalizePreferences({desktopColumns:99,spans:{map:-1,lighting:999},heights:{map:999999,devices:'bad'}});
  assert.equal(malformed.desktopColumns,2);assert.equal(malformed.spans.map,1);assert.equal(malformed.spans.lighting,1);assert.equal(malformed.heights.map,960);assert.equal(malformed.heights.devices,0);
+ card.disconnectedCallback();
+});
+
+test('legacy layout profiles migrate independently, retaining existing navigation, visibility and orders',()=>{
+ const {card}=setup();const old={panels:['monitor','map'],desktopPanels:['devices','map'],hiddenPanels:['lighting'],position:'right',navDensity:'icons',desktopColumns:4,spans:{map:3}};
+ const p=card.migrateLayoutProfiles(old);
+ assert.equal(p.desktop.desktopColumns,4);assert.equal(p.tablet.desktopColumns,2);assert.equal(p.phone.desktopColumns,1);
+ assert.equal(p.phone.panels[0],'monitor');assert.equal(p.desktop.desktopPanels[0],'devices');
+ for(const layout of Object.values(p)){assert.equal(layout.position,'right');assert.equal(layout.navDensity,'icons');assert.equal(layout.hiddenPanels[0],'lighting')}
+ p.phone.hiddenPanels.push('map');assert.equal(p.desktop.hiddenPanels.length,1);assert.equal(p.tablet.hiddenPanels.length,1);
+ const restored=card.migrateLayoutProfiles({profiles:p});assert.equal(restored.phone.hiddenPanels.length,2);assert.equal(restored.desktop.spans.map,3);
+ card.disconnectedCallback();
+});
+
+test('edit history is bounded, profile-specific, supports redo and reset, and never writes HA config',()=>{
+ const {card}=setup();card.clientWidth=1440;card.setConfig({type:'custom:nexus-dashboard',lights:{Kitchen:'light.a'}});
+ card.hass={connected:true,user:{is_admin:true},states:{'light.a':{state:'on'}},callWS(){throw Error('No writes')},callService(){throw Error('No commands')}};
+ card.pagePath=()=> '/nexus-test/bridge';card.editing=true;card.render();
+ const original=JSON.stringify(card.config),desktopOrder=JSON.stringify(card.mobileOrder.desktopPanels);
+ card.switchLayoutPreview('tablet');assert.equal(card.layoutProfile(),'tablet');assert.equal(card.bridgeColumns(),2);
+ let d=card.normalizePreferences(card.mobileOrder);card.setBridgeColumns(d,1);card.commitBridgeGeometry(d);
+ d=card.normalizePreferences(card.mobileOrder);card.setBridgeHeight(d,'map',480);card.commitBridgeGeometry(d);
+ card.undoBridgeMove();assert.equal(card.mobileOrder.heights.map,0);card.undoBridgeMove();assert.equal(card.bridgeColumns(),2);
+ card.undoBridgeMove(true);assert.equal(card.bridgeColumns(),1);card.undoBridgeMove(true);assert.equal(card.mobileOrder.heights.map,480);
+ card.switchLayoutPreview('phone');assert.equal(card.bridgeColumns(),1);assert.equal(card.historyFor().undo.length,0);
+ card.switchLayoutPreview('tablet');assert.equal(card.mobileOrder.heights.map,480);card.resetBridgeLayout();card.resetBridgeLayout(true);assert.equal(card.bridgeColumns(),2);
+ card.undoBridgeMove();assert.equal(card.bridgeColumns(),1);assert.equal(card.mobileOrder.heights.map,480);
+ card.switchLayoutPreview('desktop');assert.equal(JSON.stringify(card.mobileOrder.desktopPanels),desktopOrder);assert.equal(JSON.stringify(card.config),original);
  card.disconnectedCallback();
 });
